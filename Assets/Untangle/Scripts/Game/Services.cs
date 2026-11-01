@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using DG.Tweening;
 using Untangle.Core;
 using UnityEngine;
 
@@ -22,6 +23,8 @@ namespace Untangle.Game
     public static class Economy
     {
         public const int UndoCost = 20, HintCost = 50, EraserCost = 15, FirstWinCoins = 30;
+        /// Out of moves: retrying (Retry, X, tap outside, Back) after this many seconds in the level plays an ad first. 135 s = 2:15.
+        public const float RetryAdAfterSeconds = 135f;
         public static readonly (int amount, string price, bool best)[] DiamondPacks = { (50, "$0.99", false), (300, "$4.99", true), (700, "$9.99", false) };
     }
 
@@ -92,6 +95,58 @@ namespace Untangle.Game
         }
 
         public static void Tap() => Play("tap", 0.6f);
+    }
+
+    /// Interstitial ads. Placeholder for now: shows a fake full-screen ad with a short countdown.
+    /// To plug in a real SDK (LevelPlay, AdMob...), replace the body of ShowInterstitial and call onDone when the ad closes or fails.
+    public static class AdService
+    {
+        public static bool Showing { get; private set; }
+        public const float PlaceholderSeconds = 3f;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => Showing = false;
+
+        public static void ShowInterstitial(string placement, Action onDone)
+        {
+            if (Showing || App.I == null) { onDone?.Invoke(); return; }
+            Showing = true;
+            Debug.Log($"[Untangle] Ad (placeholder) · {placement}");
+            var app = App.I;
+            var root = UI.Stretch(UI.Rect(app.Overlay, "Ad · " + placement));
+            root.SetAsLastSibling();
+            var bg = UI.Img(root, "Backdrop", Art.Get("ui_round"), new Color(0.1f, 0.08f, 0.08f, 0.96f), 0, 0, true);
+            bg.type = UnityEngine.UI.Image.Type.Sliced; bg.pixelsPerUnitMultiplier = 100;
+            UI.Stretch(bg.rectTransform, -400, -400, -400, -400);
+            var tag = UI.Txt(root, "AD", 14, Palette.Coin, Fonts.Heavy);
+            UI.Center(tag.rectTransform, 0, 60, 200, 20);
+            var title = UI.Txt(root, "Placeholder ad", 28, Color.white, Fonts.Title);
+            UI.Center(title.rectTransform, 0, 22, 300, 40);
+            var count = UI.Txt(root, "", 15, new Color(1, 1, 1, 0.7f), Fonts.Body);
+            UI.Center(count.rectTransform, 0, -20, 300, 24);
+            var g = UI.Group(root.gameObject); g.alpha = 0;
+            Tw.Fade(g, 1, 0.2f).SetUpdate(true);
+
+            float left = PlaceholderSeconds;
+            void Finish()
+            {
+                if (!Showing) return;
+                Tw.Fade(g, 0, 0.2f).SetUpdate(true).OnComplete(() =>
+                {
+                    if (root) UnityEngine.Object.Destroy(root.gameObject);
+                    Showing = false;
+                    onDone?.Invoke();
+                });
+            }
+            void TickDown()
+            {
+                if (!root) { Showing = false; return; }
+                if (left > 0) { count.text = $"Closes in {Mathf.CeilToInt(left)}"; left -= 1f; DG.Tweening.DOVirtual.DelayedCall(1f, TickDown, true); return; }
+                count.text = "";
+                var close = UI.IconButton(root, "icon_close", Finish, 44, "Close ad");
+                var rt = (RectTransform)close.transform; rt.anchorMin = rt.anchorMax = new Vector2(1, 1); rt.anchoredPosition = new Vector2(-46, -60);
+            }
+            TickDown();
+        }
     }
 
     public static class Levels

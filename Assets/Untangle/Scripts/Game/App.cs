@@ -123,6 +123,7 @@ namespace Untangle.Game
         {
             if (Screen.safeArea != lastSafe || lastSize.x != Screen.width || lastSize.y != Screen.height) ApplySafeArea();
             if (UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.escapeKey.wasPressedThisFrame) Back();
+            if (current == Game) Game.Tick(Time.unscaledDeltaTime);
         }
 
         void ApplySafeArea()
@@ -139,7 +140,8 @@ namespace Untangle.Game
 
         public void Back()
         {
-            if (sheets.Count > 0) { sheets[sheets.Count - 1].Close(); return; }
+            if (AdService.Showing) return;   // ads can't be skipped with Back
+            if (sheets.Count > 0) { sheets[sheets.Count - 1].Dismiss(); return; }
             if (current != null && current.OnBack()) return;
         }
 
@@ -195,9 +197,12 @@ namespace Untangle.Game
             public Image scrim;
             public bool bottom;
             public Action onClosed;
+            /// When set, the X button, a tap on the scrim and the Back key run this instead of just closing.
+            public Action onDismiss;
             internal App app;
             bool closing;
             public void Close() => app.CloseSheet(this, false);
+            public void Dismiss() { if (closing) return; if (onDismiss != null) onDismiss(); else Close(); }
             internal bool Closing { get => closing; set => closing = value; }
         }
 
@@ -206,7 +211,7 @@ namespace Untangle.Game
         {
             var h = new SheetHandle { app = this, bottom = bottom };
             h.root = UI.Stretch(UI.Rect(Overlay, "Sheet"));
-            h.scrim = UI.Scrim(h.root, closeOnScrim ? () => h.Close() : (Action)(() => { }));
+            h.scrim = UI.Scrim(h.root, closeOnScrim ? () => h.Dismiss() : (Action)(() => { }));
             var holder = UI.Stretch(UI.Rect(h.root, "SafeHolder"));
             holder.anchorMin = safe.anchorMin; holder.anchorMax = safe.anchorMax; holder.offsetMin = holder.offsetMax = Vector2.zero;
             var panelImg = UI.Round(holder, "Panel", Color.white, 32, true);

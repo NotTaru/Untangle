@@ -40,9 +40,26 @@ namespace Untangle.Game
             return b;
         }
 
+        /// Price chip inside a pill button, like the Figma Button "Cost" frame (Undo last move [coin 20]).
+        /// Shifts the label left so label + chip sit centered together. Offsets are from the 342-wide Figma button.
+        public static RectTransform CostChip(Button button, int cost, bool diamond = false, float labelX = -33, float chipX = 75)
+        {
+            var face = button.transform.Find("Face");
+            var label = (RectTransform)face.Find("Label");
+            label.offsetMin = new Vector2(labelX, label.offsetMin.y);
+            label.offsetMax = new Vector2(labelX, label.offsetMax.y);
+            var chip = UI.Round(face, "Cost", new Color(1, 1, 1, 0.3f), 13);
+            var rt = UI.Center(chip.rectTransform, chipX, 0, 56, 26);
+            var icon = UI.Icon(rt, "Icon", diamond ? "icon_diamond" : "icon_coin", 18);
+            icon.rectTransform.anchoredPosition = new Vector2(-13, 0);
+            var t = UI.Txt(rt, cost.ToString(), 15, Color.white, Fonts.Title, TextAnchor.MiddleCenter, "Cost value");
+            UI.Center(t.rectTransform, 9, 0, 24, 20);
+            return rt;
+        }
+
         public static void Close(App.SheetHandle h, float y = 20)
         {
-            var b = UI.IconButton(h.panel, "icon_close", h.Close, 44, "Close");
+            var b = UI.IconButton(h.panel, "icon_close", h.Dismiss, 44, "Close");
             var rt = (RectTransform)b.transform;
             rt.anchorMin = rt.anchorMax = new Vector2(1, 1);
             rt.anchoredPosition = new Vector2(-46, -(y + 22));

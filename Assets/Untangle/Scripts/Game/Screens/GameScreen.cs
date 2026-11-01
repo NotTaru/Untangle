@@ -101,6 +101,7 @@ namespace Untangle.Game
         int moveLimit, movesLeft, movesUsed, hintsUsed, optimal;
         bool busy, finished, eraserMode;
         int eraserPick = -1;
+        float levelTime;   // seconds in this attempt (keeps running while Pause/other sheets are open); reset on load and retry
 
         class Snapshot { public BoardState state; public int movesLeft, movesUsed; public int yarn, partner; }
         readonly List<Snapshot> history = new List<Snapshot>();
@@ -118,7 +119,16 @@ namespace Untangle.Game
         string hintOverride;
 
         public int LevelId => data != null ? data.id : 0;
-        public bool CanInteract => !busy && !finished && !app.SheetOpen;
+        public bool CanInteract => !busy && !finished && !app.SheetOpen && !OutOfMoves && !AdService.Showing;
+        bool OutOfMoves => moveLimit >= 0 && movesLeft <= 0;
+        public float LevelTime => levelTime;
+
+        /// Called every frame by App while this screen is current. Clamped so a long frame (app resumed) doesn't add a big jump.
+        public void Tick(float dt)
+        {
+            if (data == null || finished || AdService.Showing) return;
+            levelTime += Mathf.Min(dt, 0.25f);
+        }
         public bool EraserMode => eraserMode;
         public Board Model => model;
         public BoardState State => state;
@@ -215,6 +225,7 @@ namespace Untangle.Game
             optimal = sol.solved ? sol.path.Count : Mathf.Max(1, data.meta.optimal);
             moveLimit = Progression.MoveLimit(data, optimal);
             movesLeft = moveLimit; movesUsed = 0; hintsUsed = 0;
+            levelTime = 0;
             history.Clear();
             busy = false; finished = false; eraserMode = false; eraserPick = -1;
             levelNumber.text = id.ToString();
@@ -465,6 +476,7 @@ namespace Untangle.Game
             if (eraserMode) SetEraser(false);
             var start = model.InitialState();
             busy = true; finished = false;
+            levelTime = 0;
             float t = 0;
             for (int i = 0; i < model.YarnCount; i++)
             {
@@ -525,6 +537,7 @@ namespace Untangle.Game
                 SheetKit.Button(s, "Replay", UI.Style.Secondary, 357, () => { app.CloseAllSheets(false); Load(id); }, 294);
             }, false, false, 342);
             h.panel.anchoredPosition = new Vector2(0, -60);
+            h.onDismiss = () => { };   // Back/Escape can't close the win sheet: it would leave the player stuck on a finished board
         }
 
         void Stat(App.SheetHandle s, string label, string value, float x)
@@ -580,29 +593,54 @@ namespace Untangle.Game
             if (finished) return;
             Feedback.Play("lose"); Feedback.Haptic("error");
             Tw.Shake(movesChip.rt, 5, 3, 0.3f);
-            app.Sheet(431, s =>
+            // 07 / A4 · Out of Moves: 361 tall (80 top, 44 bottom, 12 gap). Mochi and X are sheet-relative so they follow the shorter sheet.
+            var sheet = app.Sheet(361, s =>
             {
                 SheetKit.Mochi(s, "sad").rectTransform.DOLocalRotate(new Vector3(0, 0, -6), 0.6f).SetEase(Ease.OutCubic);
                 SheetKit.Close(s, 20);
                 SheetKit.Title(s, "Out of moves!", 80, 32);
                 SheetKit.Line(s, $"<color=#FF5A6E>●</color>  {eval.crossings} crossing{(eval.crossings == 1 ? "" : "s")} still tangled", 133, 15, Palette.Text);
-                SheetKit.Button(s, $"Use a hint · {Economy.HintCost}", UI.Style.Mint, 189, () => { s.Close(); UseHintFromLose(); });
-                SheetKit.Button(s, $"Undo last move · {Economy.UndoCost}", UI.Style.Secondary, 259, () => { s.Close(); Undo(false); });
-                SheetKit.Button(s, "Retry level", UI.Style.Primary, 329, () => { s.Close(); Restart(); });
+                var undo = SheetKit.Button(s, "Undo last move", UI.Style.Mint, 189, () => UndoFromLose(s));
+                SheetKit.CostChip(undo, Economy.UndoCost);
+                SheetKit.Button(s, "Retry level", UI.Style.Primary, 259, () => RetryFromLose(s));
             });
+            // X, tap outside and Back can't just close the sheet (that left the player on a board with 0 moves): they retry.
+            sheet.onDismiss = () => RetryFromLose(sheet);
         }
 
-        void UseHintFromLose()
+        void UndoFromLose(App.SheetHandle s)
         {
-            if (Save.Data.coins < Economy.HintCost) { Shop.NeedCoins("Hint", Economy.HintCost); return; }
-            // give the last move back for free, then show the best move from there
-            Undo(true);
-            DOVirtual.DelayedCall(0.95f, () => Hint(true));
+            if (s.Closing) return;   // second tap while the sheet is already closing
+            if (history.Count == 0) { app.Toast("Nothing to undo · try Retry"); return; }
+            // not enough coins: open the coin sheet on top and keep Out of Moves underneath
+            if (Save.Data.coins < Economy.UndoCost) { Shop.NeedCoins("Undo", Economy.UndoCost); return; }
+            s.onDismiss = null; s.Close();
+            Undo(false);
+        }
+
+        /// Retry level, X, tap outside or Back on Out of moves.
+        void RetryFromLose(App.SheetHandle s)
+        {
+            if (s.Closing) return;   // double tap on Retry / X / outside: only the first one counts
+            s.onDismiss = null; s.Close();
+            RestartWithAdCheck("retry_out_of_moves");
+        }
+
+        /// Restarts the level. After RetryAdAfterSeconds in the level (paused time included) an ad plays first.
+        /// Used by Out of moves (Retry, X, tap outside, Back) and Pause > Restart level.
+        void RestartWithAdCheck(string placement)
+        {
+            bool ad = levelTime >= Economy.RetryAdAfterSeconds;
+            Debug.Log($"[Untangle] Restart · {placement} · {levelTime:0.0}s in level · ad: {ad}");
+            if (!ad) { Restart(); return; }
+            busy = true;
+            AdService.ShowInterstitial(placement, () => { busy = false; Restart(); });
         }
 
         void OpenPause()
         {
-            if (finished || app.SheetOpen) return;
+            // busy covers the half-second between the last move and Out of moves, so Pause can't open underneath it
+            if (finished || busy || app.SheetOpen || OutOfMoves || AdService.Showing) return;
             board.Deselect();
             app.Sheet(483, s =>
             {
@@ -612,7 +650,8 @@ namespace Untangle.Game
                 SheetKit.Line(s, moveLimit >= 0 ? $"Level {data.id} · {movesLeft} moves left" : $"Level {data.id} · no move limit", 133, 15, Palette.TextSoft);
                 SheetKit.SettingsRow(s, 189);
                 SheetKit.Button(s, "Resume", UI.Style.Primary, 241, s.Close);
-                SheetKit.Button(s, "Restart level", UI.Style.Secondary, 311, () => { s.Close(); DOVirtual.DelayedCall(0.3f, Restart); });
+                // Restart from Pause follows the same 2:15 ad rule as Out of moves. busy blocks the board during the sheet's exit.
+                SheetKit.Button(s, "Restart level", UI.Style.Secondary, 311, () => { if (s.Closing) return; s.Close(); busy = true; DOVirtual.DelayedCall(0.3f, () => RestartWithAdCheck("restart_from_pause")); });
                 SheetKit.Button(s, "Level select", UI.Style.Secondary, 381, () => { app.Show(app.LevelSelect, Transition.PushRight); });
             });
         }
