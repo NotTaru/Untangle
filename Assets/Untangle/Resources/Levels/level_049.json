@@ -1,0 +1,210 @@
+{
+  "schemaVersion": 1,
+  "id": 49,
+  "name": "",
+  "tutorial": false,
+  "tier": "normal",
+  "intro": "",
+  "moves": 0,
+  "slots": [
+    {
+      "id": "s0",
+      "x": 40,
+      "y": 46,
+      "type": "normal",
+      "unlocks": []
+    },
+    {
+      "id": "s1",
+      "x": 237,
+      "y": 46,
+      "type": "normal",
+      "unlocks": []
+    },
+    {
+      "id": "s2",
+      "x": 40,
+      "y": 126,
+      "type": "normal",
+      "unlocks": []
+    },
+    {
+      "id": "s3",
+      "x": 105,
+      "y": 206,
+      "type": "normal",
+      "unlocks": []
+    },
+    {
+      "id": "s4",
+      "x": 171,
+      "y": 206,
+      "type": "normal",
+      "unlocks": []
+    },
+    {
+      "id": "s5",
+      "x": 105,
+      "y": 286,
+      "type": "normal",
+      "unlocks": []
+    },
+    {
+      "id": "s6",
+      "x": 171,
+      "y": 286,
+      "type": "normal",
+      "unlocks": []
+    },
+    {
+      "id": "s7",
+      "x": 302,
+      "y": 286,
+      "type": "normal",
+      "unlocks": []
+    },
+    {
+      "id": "s8",
+      "x": 40,
+      "y": 366,
+      "type": "normal",
+      "unlocks": []
+    },
+    {
+      "id": "s9",
+      "x": 171,
+      "y": 366,
+      "type": "normal",
+      "unlocks": []
+    },
+    {
+      "id": "s10",
+      "x": 237,
+      "y": 366,
+      "type": "normal",
+      "unlocks": []
+    }
+  ],
+  "yarns": [
+    {
+      "id": "A",
+      "slot": "s4",
+      "color": "Lavender",
+      "lock": "permanent",
+      "sleepy": 0,
+      "twin": ""
+    },
+    {
+      "id": "B",
+      "slot": "s5",
+      "color": "Butter",
+      "lock": "none",
+      "sleepy": 0,
+      "twin": ""
+    },
+    {
+      "id": "C",
+      "slot": "s3",
+      "color": "Pink",
+      "lock": "none",
+      "sleepy": 0,
+      "twin": ""
+    },
+    {
+      "id": "D",
+      "slot": "s10",
+      "color": "Mint",
+      "lock": "none",
+      "sleepy": 0,
+      "twin": ""
+    },
+    {
+      "id": "E",
+      "slot": "s2",
+      "color": "Mint",
+      "lock": "none",
+      "sleepy": 0,
+      "twin": ""
+    },
+    {
+      "id": "F",
+      "slot": "s0",
+      "color": "Butter",
+      "lock": "none",
+      "sleepy": 0,
+      "twin": ""
+    },
+    {
+      "id": "G",
+      "slot": "s1",
+      "color": "Pink",
+      "lock": "none",
+      "sleepy": 0,
+      "twin": ""
+    },
+    {
+      "id": "H",
+      "slot": "s7",
+      "color": "Lavender",
+      "lock": "none",
+      "sleepy": 1,
+      "twin": ""
+    }
+  ],
+  "wires": [
+    "A-F",
+    "C-H",
+    "C-D",
+    "E-G",
+    "B-C",
+    "C-F",
+    "A-C",
+    "D-H",
+    "F-H",
+    "E-F",
+    "B-D",
+    "A-G",
+    "A-B",
+    "A-E"
+  ],
+  "obstacles": [
+    {
+      "Radius": 50,
+      "type": "sleepingMochi",
+      "size": "Large",
+      "x": 237,
+      "y": 126
+    }
+  ],
+  "solution": [
+    {
+      "yarn": "C",
+      "slot": "s6"
+    },
+    {
+      "yarn": "F",
+      "slot": "s3"
+    },
+    {
+      "yarn": "G",
+      "slot": "s0"
+    },
+    {
+      "yarn": "H",
+      "slot": "s8"
+    },
+    {
+      "yarn": "B",
+      "slot": "s7"
+    }
+  ],
+  "meta": {
+    "optimal": 5,
+    "startCrossings": 8,
+    "difficulty": 4.8,
+    "solutions": 18,
+    "firstMoves": 7,
+    "worseBeforeBetter": false,
+    "greedyWin": 0.5
+  }
+}

@@ -20,7 +20,10 @@ namespace Untangle.Core
     /// Breadth-first search: the first solution found is the shortest.
     public static class Solver
     {
-        public static SolveResult Solve(Board board, BoardState start, int maxDepth = 8, int maxNodes = 300000, int lockedYarn = -1)
+        /// Longest solution the tools look for. Hard levels need 9-10 moves; 14 leaves room.
+        public const int MaxDepth = 14;
+
+        public static SolveResult Solve(Board board, BoardState start, int maxDepth = MaxDepth, int maxNodes = 300000, int lockedYarn = -1)
         {
             var res = new SolveResult();
             if (board.Crossings(start) == 0) { res.solved = true; return res; }
@@ -74,22 +77,21 @@ namespace Untangle.Core
     {
         public const int LevelCount = 50;
 
-        /// Extra moves on top of the optimal solution, per chapter (GDD section 5). -1 = unlimited.
-        public static int Buffer(int levelId)
-        {
-            if (levelId <= 5) return -1;
-            if (levelId <= 14) return 3;
-            if (levelId <= 45) return 2;
-            return 1;
-        }
+        public const string Normal = "normal", Difficult = "difficult", Paywall = "paywall";
+        public static readonly string[] Tiers = { Normal, Difficult, Paywall };
 
-        /// Hand-set moves win; otherwise optimal + buffer. Returns -1 for unlimited.
+        public static string TierOf(LevelData d) => d == null || string.IsNullOrEmpty(d.tier) ? Normal : d.tier;
+
+        /// Spare moves on top of the optimal solution: Normal +3, Difficult +2, Paywall +1.
+        public static int TierBuffer(string tier) => tier == Paywall ? 1 : tier == Difficult ? 2 : 3;
+
+        /// Returns -1 for unlimited. Order: tutorial flag, hand-set moves, levels 1-5 unlimited, optimal + tier buffer.
         public static int MoveLimit(LevelData d, int optimal)
         {
-            if (d.tutorial || d.id <= 5) return -1;
+            if (d.tutorial) return -1;
             if (d.moves > 0) return d.moves;
-            int b = Buffer(d.id);
-            return b < 0 ? -1 : optimal + b;
+            if (d.id <= 5) return -1;
+            return optimal + TierBuffer(TierOf(d));
         }
     }
 }

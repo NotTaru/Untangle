@@ -10,9 +10,10 @@ namespace Untangle.Core
         public int schemaVersion = 1;
         public int id;
         public string name = "";
-        public bool tutorial;          // levels 1-5: no move limit
+        public bool tutorial;          // no move limit (levels 1-5 are unlimited too unless "moves" is set)
+        public string tier = "normal"; // normal | difficult | paywall - sets the spare moves (+3 / +2 / +1)
         public string intro = "";      // mechanic popup to show: sleepingMochi | switch | sleepy | twins | thin
-        public int moves;              // 0 = automatic (optimal + chapter buffer); > 0 = set by hand
+        public int moves;              // 0 = automatic (optimal + tier buffer); > 0 = set by hand
         public SlotData[] slots = new SlotData[0];
         public YarnData[] yarns = new YarnData[0];
         public string[] wires = new string[0];   // "A-B"
@@ -62,5 +63,11 @@ namespace Untangle.Core
     {
         public int optimal;
         public int startCrossings;
+        // written by the Level Editor on save (see Difficulty.cs)
+        public float difficulty;        // 1-10
+        public int solutions;           // distinct optimal solutions (capped at 9999)
+        public int firstMoves;          // legal first moves
+        public bool worseBeforeBetter;  // no solution that only ever lowers the crossing count
+        public float greedyWin;         // 0-1: chance of winning by always picking a random move that lowers the count
     }
 }

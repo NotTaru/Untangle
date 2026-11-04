@@ -32,6 +32,40 @@ namespace Untangle.Game
             return c;
         }
 
+        Image barFill; RectTransform barRt; const float BarW = 120f;
+
+        /// Nov 4: progress toward 0 crossings, so the player can see they are getting closer (1 = solved).
+        public void SetProgress(float p, bool animate)
+        {
+            if (barFill == null)
+            {
+                var track = UI.Round(bg.transform, "Progress", Palette.Hex("F6E8E1"), 3);
+                var trt = track.rectTransform; trt.sizeDelta = new Vector2(BarW, 6); trt.anchoredPosition = new Vector2(0, -27);
+                barFill = UI.Round(track.transform, "Fill", Palette.WireSolved, 3);
+                barRt = barFill.rectTransform; barRt.anchorMin = barRt.anchorMax = barRt.pivot = new Vector2(0, 0.5f);
+                barRt.anchoredPosition = Vector2.zero; barRt.sizeDelta = new Vector2(0, 6);
+                value.rectTransform.anchoredPosition = new Vector2(0, -5);
+            }
+            p = Mathf.Clamp01(p);
+            var size = new Vector2(Mathf.Max(6f, BarW * p), 6);
+            barRt.DOKill();
+            barFill.enabled = p > 0.001f;
+            if (animate) barRt.DOSizeDelta(size, 0.35f).SetEase(Ease.OutCubic); else barRt.sizeDelta = size;
+        }
+
+        /// "-2" in green when a move removed crossings, "+1" in red when it added some. Floats up and fades.
+        public void Delta(int d)
+        {
+            if (d == 0) return;
+            var t = UI.Txt(rt, d < 0 ? "-" + (-d) : "+" + d, 22, d < 0 ? Palette.WireSolved : Palette.WireRed, Fonts.Title);
+            var trt = t.rectTransform; trt.anchoredPosition = new Vector2(52, -2);
+            trt.localScale = Vector3.one * 0.6f;
+            DOTween.Sequence().Append(trt.DOScale(1f, 0.15f).SetEase(Ease.OutBack))
+                .Join(Tw.Anchor(trt, new Vector2(52, 16), 0.7f).SetEase(Ease.OutCubic))
+                .Insert(0.45f, Tw.Fade(t, 0f, 0.35f))
+                .OnComplete(() => { if (t) UnityEngine.Object.Destroy(t.gameObject); });
+        }
+
         public void Set(string v, Tone t, bool bounce)
         {
             bool changed = value.text != v;
@@ -99,6 +133,7 @@ namespace Untangle.Game
         BoardState state;
         Evaluation eval;
         int moveLimit, movesLeft, movesUsed, hintsUsed, optimal;
+        int startCrossings, shownCrossings = -1;
         bool busy, finished, eraserMode;
         int eraserPick = -1;
         float levelTime;   // seconds in this attempt (keeps running while Pause/other sheets are open); reset on load and retry
@@ -115,7 +150,7 @@ namespace Untangle.Game
         ToolButton undoBtn, hintBtn, eraserBtn;
         RectTransform eraserBanner, eraserConfirm;
         Text confirmSub;
-        const string DefaultHint = "Hold a yarn ball and drag it to an empty circle.";
+        const string DefaultHint = "Hold a yarn ball: green circles show where it can go.";
         string hintOverride;
 
         public int LevelId => data != null ? data.id : 0;
@@ -221,8 +256,9 @@ namespace Untangle.Game
             data = Levels.Get(id);
             model = new Board(data);
             state = model.InitialState();
-            var sol = Solver.Solve(model, state, 8);
-            optimal = sol.solved ? sol.path.Count : Mathf.Max(1, data.meta.optimal);
+            // the editor writes the optimal length on save; solve only for levels saved without it
+            if (data.meta != null && data.meta.optimal > 0) optimal = data.meta.optimal;
+            else { var sol = Solver.Solve(model, state); optimal = sol.solved ? sol.path.Count : 1; }
             moveLimit = Progression.MoveLimit(data, optimal);
             movesLeft = moveLimit; movesUsed = 0; hintsUsed = 0;
             levelTime = 0;
@@ -231,6 +267,7 @@ namespace Untangle.Game
             levelNumber.text = id.ToString();
             board.Build(model, state);
             eval = model.Evaluate(state);
+            startCrossings = Mathf.Max(1, eval.crossings); shownCrossings = -1;
             SetEraser(false, false);
             SetHintText(null);
             UpdateHud(false);
@@ -256,6 +293,10 @@ namespace Untangle.Game
         void UpdateHud(bool animate)
         {
             crossChip.Set(eval.crossings.ToString(), eval.crossings == 0 ? StatChip.Tone.Success : StatChip.Tone.Danger, animate);
+            // the count is the progress signal: a bar from the start count down to 0, and the change after each move
+            crossChip.SetProgress(1f - eval.crossings / (float)startCrossings, animate);
+            if (animate && shownCrossings >= 0) crossChip.Delta(eval.crossings - shownCrossings);
+            shownCrossings = eval.crossings;
             if (moveLimit < 0) movesChip.Set("∞", StatChip.Tone.Neutral, false);
             else
             {
@@ -302,6 +343,19 @@ namespace Untangle.Game
         public void OnYarnTouched(int yarn)
         {
             if (board.HintVisible) board.ClearHint();
+        }
+
+        /// Nov 4: the first refused drop ever explains the rule (wires can't pass through a yarn ball) with a popup.
+        public void OnMoveRefused(MoveResult r)
+        {
+            string why = r.Reason();
+            if (why != null)
+                DOVirtual.DelayedCall(2.5f, () => { if (hintOverride == why) SetHintText(null); });
+            bool layout = r.fail == MoveFail.WireThroughYarn || r.fail == MoveFail.WireOverlap;
+            if (!layout || Save.Data.introsSeen.Contains(MechanicIntro.BlockedRule)) return;
+            Save.Data.introsSeen.Add(MechanicIntro.BlockedRule); Save.Commit();
+            busy = true;
+            DOVirtual.DelayedCall(0.7f, () => MechanicIntro.Show(MechanicIntro.BlockedRule, () => busy = false));
         }
 
         public void CommitMove(MoveResult r, bool tapped)
@@ -375,8 +429,8 @@ namespace Untangle.Game
         public void Hint(bool afterUndo)
         {
             if (busy || eraserMode || finished) return;
-            int depth = moveLimit >= 0 ? Mathf.Max(1, movesLeft) : 8;
-            var sol = Solver.Solve(model, state, Mathf.Min(depth, 8));
+            int depth = moveLimit >= 0 ? Mathf.Max(1, movesLeft) : Solver.MaxDepth;
+            var sol = Solver.Solve(model, state, Mathf.Min(depth, Solver.MaxDepth));
             if (!sol.solved || sol.path.Count == 0)
             {
                 app.Toast(history.Count > 0 ? "No way out from here. Try Undo or Restart." : "No hint available");
@@ -491,6 +545,7 @@ namespace Untangle.Game
                 state = start; movesLeft = moveLimit; movesUsed = 0; history.Clear();
                 eval = model.Evaluate(state);
                 board.Build(model, state);   // reset faces, slots, threads cleanly
+                shownCrossings = -1;          // no "+N" flyout for a restart
                 UpdateHud(true);
                 busy = false;
             });

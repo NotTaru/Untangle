@@ -78,11 +78,20 @@ namespace Untangle.Game
         }
 
         public void SetAlpha(float a) { var g = UI.Group(gameObject); g.alpha = a; }
+
+        /// While dragging: the dashed preview turns red when the wire would cross another (or break the drop rule).
+        public void SetPreviewRed(bool red)
+        {
+            if (Style != WireStyle.Preview) return;
+            dash.DOKill(); glow.DOKill();
+            dash.color = red ? Palette.WireRed : Palette.WireNormal;
+            glow.color = red ? new Color(Palette.WireRed.r, Palette.WireRed.g, Palette.WireRed.b, 0.22f) : Color.clear;
+        }
     }
 
     public class SlotView : MonoBehaviour, IPointerClickHandler
     {
-        public enum Look { Empty, Target, Origin, Invalid }
+        public enum Look { Empty, Target, Origin, Invalid, Allowed, Blocked }
         public int index;
         public BoardView board;
         public Core.SlotType type;
@@ -92,41 +101,54 @@ namespace Untangle.Game
         bool broken, switchOn;
         Look look = Look.Empty;
 
+        // Nov 4: slots drawn at 40px (was 48) to match the smaller yarn balls; lace slots 50 (was 60)
+        public const float Size = 40f, ThinSize = 50f;
+        static readonly Color IdleTint = new Color(0.86f, 0.8f, 0.78f, 1f);   // empty slots a touch darker so they read on the board
+
         public static SlotView Create(BoardView board, Transform parent, int index, Core.SlotType type, Vector2 pos)
         {
-            var size = type == Core.SlotType.Thin ? 60f : 48f;
+            var size = type == Core.SlotType.Thin ? ThinSize : Size;
             string sprite = type == Core.SlotType.Switch ? "switch_off" : type == Core.SlotType.Thin ? "thin_intact" : "slot_empty";
             var img = UI.Icon(parent, "Slot " + index, sprite, size);
             img.raycastTarget = true;
+            if (type == Core.SlotType.Normal) img.color = IdleTint;
             var rt = img.rectTransform;
             rt.anchorMin = rt.anchorMax = new Vector2(0, 1);
             rt.anchoredPosition = pos;
             var v = img.gameObject.AddComponent<SlotView>();
             v.img = img; v.index = index; v.type = type; v.board = board;
-            v.overlay = UI.Icon(rt, "Highlight", "slot_target", 48);
+            v.overlay = UI.Icon(rt, "Highlight", "slot_target", Size);
             v.overlay.enabled = false;
             return v;
         }
 
+        /// Empty = idle. Allowed / Blocked = shown on every free slot while a yarn is held, so the player sees all options at once.
+        /// Target = the allowed slot under the finger (pulses). Invalid = the blocked slot under the finger.
         public void SetLook(Look l)
         {
             if (broken) return;
             look = l;
             pulse?.Kill(); transform.localScale = Vector3.one;
+            bool green = l == Look.Target || l == Look.Allowed, red = l == Look.Invalid || l == Look.Blocked;
+            float alpha = l == Look.Blocked ? 0.5f : l == Look.Allowed ? 0.85f : 1f;
             if (type == Core.SlotType.Normal)
             {
-                img.sprite = Art.Get(l == Look.Target ? "slot_target" : l == Look.Invalid ? "slot_invalid" : "slot_empty");
-                img.color = l == Look.Origin ? new Color(1, 1, 1, 0.55f) : Color.white;
+                img.sprite = Art.Get(green ? "slot_target" : red ? "slot_invalid" : "slot_empty");
+                img.color = l == Look.Origin ? new Color(IdleTint.r, IdleTint.g, IdleTint.b, 0.55f) : l == Look.Empty ? IdleTint : new Color(1, 1, 1, alpha);
                 overlay.enabled = false;
             }
             else
             {
-                overlay.enabled = l == Look.Target || l == Look.Invalid;
-                overlay.sprite = Art.Get(l == Look.Invalid ? "slot_invalid" : "slot_target");
-                overlay.color = new Color(1, 1, 1, 0.85f);
+                overlay.enabled = green || red;
+                overlay.sprite = Art.Get(red ? "slot_invalid" : "slot_target");
+                overlay.color = new Color(1, 1, 1, 0.85f * alpha);
             }
             if (l == Look.Target)
-                pulse = transform.DOScale(1.12f, 0.3f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo).SetTarget(this);
+            {
+                transform.localScale = Vector3.one * 1.1f;
+                pulse = transform.DOScale(1.22f, 0.3f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo).SetTarget(this);
+            }
+            else if (l == Look.Invalid) transform.localScale = Vector3.one * 1.1f;
         }
 
         public void SetSwitch(bool on, bool animate)

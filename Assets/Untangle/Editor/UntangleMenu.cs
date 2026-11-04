@@ -25,11 +25,40 @@ namespace Untangle.EditorTools
                 var d = JsonUtility.FromJson<LevelData>(File.ReadAllText(f));
                 var r = LevelValidator.Validate(d);
                 errors += r.errors.Count;
-                sb.AppendLine($"Level {d.id}: start {r.startCrossings}, optimal {r.optimal}, limit {(r.moveLimit < 0 ? "∞" : r.moveLimit.ToString())}");
+                var df = r.difficulty;
+                sb.AppendLine($"Level {d.id} [{Progression.TierOf(d)}]: start {r.startCrossings}, optimal {r.optimal}, limit {(r.moveLimit < 0 ? "∞" : r.moveLimit.ToString())}" +
+                    (df != null && df.Solved ? $", difficulty {df.score:0.0}, solutions {df.SolutionsText}, first moves {df.firstMoves}, worse-before-better {(df.worseBeforeBetter ? "yes" : "no")}, greedy win {df.greedyWin:P0}" : ""));
                 foreach (var e in r.errors) sb.AppendLine("   ERROR " + e);
                 foreach (var w in r.warnings) sb.AppendLine("   warn  " + w);
             }
             if (errors > 0) Debug.LogError("[Untangle] Level validation\n" + sb); else Debug.Log("[Untangle] Level validation\n" + sb);
+        }
+
+        [MenuItem("Untangle/Generate Missing Levels (50-level plan)", priority = 22)]
+        static void GenerateMissing()
+        {
+            var missing = LevelCurve.Ids.Where(id => !File.Exists($"{LevelEditorWindow.LevelFolder}/level_{id:000}.json")).OrderBy(x => x).ToList();
+            if (missing.Count == 0) { EditorUtility.DisplayDialog("Untangle", "Every level in the plan already has a file.", "OK"); return; }
+            if (!EditorUtility.DisplayDialog("Generate levels", $"Generate {missing.Count} levels ({string.Join(", ", missing)})? Existing files are not touched.", "Generate", "Cancel")) return;
+            var sb = new StringBuilder();
+            try
+            {
+                for (int k = 0; k < missing.Count; k++)
+                {
+                    int id = missing[k];
+                    var s = LevelCurve.For(id);
+                    bool cancel = false;
+                    var list = LevelGenerator.Generate(s, t =>
+                        !(cancel = EditorUtility.DisplayCancelableProgressBar("Untangle generator", $"Level {id} ({k + 1}/{missing.Count}) · {s.tier}", (k + t) / missing.Count)));
+                    if (cancel) break;
+                    if (list.Count == 0) { sb.AppendLine($"Level {id}: no candidates"); continue; }
+                    string path = $"{LevelEditorWindow.LevelFolder}/level_{id:000}.json";
+                    File.WriteAllText(path, JsonUtility.ToJson(list[0].level, true));
+                    sb.AppendLine($"Level {id}: {list[0].Summary}");
+                }
+            }
+            finally { EditorUtility.ClearProgressBar(); AssetDatabase.Refresh(); }
+            Debug.Log("[Untangle] Generated levels\n" + sb);
         }
 
         [MenuItem("Untangle/Debug/Unlock All Levels")]

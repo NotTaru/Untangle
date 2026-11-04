@@ -173,12 +173,16 @@ namespace Untangle.Game
     /// "New mechanic" popup shown on the first level of each chapter.
     public static class MechanicIntro
     {
+        /// Not a mechanic: the drop rule, explained the first time a drop is refused (GameScreen.OnMoveRefused).
+        public const string BlockedRule = "blocked";
+
         static (string title, string body, string leftLabel, string rightLabel) Copy(string key) => key switch
         {
             "sleepingMochi" => ("Sleepy Mochi", "Mochi naps on a cushion. Don't let any wire lie on it. Each wire on a cushion counts as a crossing.", "Around Mochi", "On Mochi = +1"),
             "switch" => ("Switch", "Put any yarn ball on the switch. It stays pressed, and the grey yarn its thread points to wakes up and can move.", "Press the switch", "The lock opens"),
             "sleepy" => ("Sleepy yarn", "The number shows how many moves this yarn has left. When it reaches 0, the yarn falls asleep and stays where it is.", "1 move left", "Then it naps for good"),
             "twins" => ("Twin yarn", "Twins are tied by a thin thread. Drag one and the other copies the move. If the partner's spot isn't free, neither moves.", "Drag one, both move", "Partner blocked = no move"),
+            "blocked" => ("Keep wires clear", "A wire can't pass through another yarn ball. Circles where that would happen show a red X, and the ball in the way rings red.", "Around the ball", "Through a ball = no"),
             "thin" => ("Thin slot", "A yarn on a lace slot looks nervous: it can stay as long as it likes, but once it moves off, the lace tears and the slot is gone.", "Nervous, but safe", "Leave it, the lace tears"),
             _ => (null, null, null, null),
         };
@@ -193,7 +197,7 @@ namespace Untangle.Game
             {
                 var tag = UI.Round(sh.panel, "Tag · New", Palette.Pink, 10);
                 SheetKit.At(tag.rectTransform, sh, 28, 48, 21);
-                var tt = UI.Txt(tag.transform, "NEW", 11, Color.white, Fonts.Heavy); UI.Stretch(tt.rectTransform);
+                var tt = UI.Txt(tag.transform, key == BlockedRule ? "RULE" : "NEW", 11, Color.white, Fonts.Heavy); UI.Stretch(tt.rectTransform);
                 SheetKit.Title(sh, title, 60, 28);
                 var b = SheetKit.Line(sh, body, 108, 14, Palette.Text); b.rectTransform.sizeDelta = new Vector2(294, 60); UI.Wrap(b, 294);
                 Pane(sh, key, true, l, -71);
@@ -229,6 +233,22 @@ namespace Untangle.Game
                 case "twins":
                     if (left) { Bar(rt, new Vector2(-32, -8), new Vector2(32, -8), Palette.WireNormal); Put("yarn_Default_Lavender", 38, new Vector2(-32, -8)); Put("yarn_Default_Lavender", 38, new Vector2(32, -8)); Put("twin_badge", 18, new Vector2(-18, -22)); Put("twin_badge", 18, new Vector2(46, -22)); }
                     else { Put("slot_invalid", 38, new Vector2(-32, 26)); Put("yarn_Default_Pink", 38, new Vector2(32, 26)); Put("yarn_Default_Lavender", 38, new Vector2(-32, -20)); Put("yarn_Default_Lavender", 38, new Vector2(32, -20)); }
+                    break;
+                case "blocked":
+                    if (left)
+                    {
+                        Bar(rt, new Vector2(-46, -22), new Vector2(46, -22), Palette.WireNormal);
+                        Put("yarn_Default_Pink", 30, new Vector2(-46, -22)); Put("yarn_Default_Mint", 30, new Vector2(46, -22));
+                        Put("yarn_Default_Butter", 30, new Vector2(0, 22));
+                    }
+                    else
+                    {
+                        Bar(rt, new Vector2(-46, 0), new Vector2(46, 0), Palette.WireRed);
+                        Put("yarn_Grumpy_Pink", 30, new Vector2(-46, 0)); Put("yarn_Grumpy_Mint", 30, new Vector2(46, 0));
+                        Put("yarn_Default_Butter", 30, Vector2.zero);
+                        var ring = UI.Img(rt, "Ring", Art.Get("ui_ring"), Palette.WireRed, 42, 42); ring.rectTransform.anchoredPosition = Vector2.zero;
+                        Put("slot_invalid", 26, new Vector2(0, 34));
+                    }
                     break;
                 case "thin":
                     if (left) { Put("thin_intact", 60, Vector2.zero); Put("yarn_Nervous_Mint", 41, Vector2.zero); }

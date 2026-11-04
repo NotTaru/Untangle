@@ -17,6 +17,8 @@ namespace Untangle.Game
         void OnEraserPick(int yarn);
         void CommitMove(MoveResult result, bool tapped);
         void SetHintText(string text);
+        /// A drop or tap the rules refused (wire through a yarn, overlap, twin blocked). Used for the first-time explainer.
+        void OnMoveRefused(MoveResult result);
     }
 
     /// The 342 x 412 board. Draws slots, wires, crossing dots, obstacles and yarn, and turns drags/taps into moves.
@@ -40,6 +42,11 @@ namespace Untangle.Game
         int dragYarn = -1, dragPartner = -1, selected = -1, hoverSlot = -1;
         Vector2 grabOffset, partnerOffset;
         MoveResult hoverResult;
+        MoveResult[] options;          // every free slot's result for the yarn being held (null when nothing is held)
+        Evaluation previewEval;        // board after the hovered legal move, for the preview dots
+        int flaggedYarn = -1;
+        readonly List<Image> previewMarkers = new List<Image>();
+        const string DragHint = "Green circles are open. Dots show the crossings a drop would make.";
         RectTransform tooltip; Text tooltipText;
         RectTransform hintRoot;
         bool solvedLook;
@@ -95,8 +102,8 @@ namespace Untangle.Game
         {
             model = board;
             foreach (Transform t in new[] { slotLayer, threadLayer, wireLayer, obstacleLayer, markerLayer, yarnLayer, overlayLayer }) Clear(t);
-            markers.Clear(); threads.Clear(); solvedLook = false;
-            dragYarn = selected = hoverSlot = -1;
+            markers.Clear(); threads.Clear(); previewMarkers.Clear(); solvedLook = false;
+            dragYarn = selected = hoverSlot = -1; options = null; previewEval = null; flaggedYarn = -1;
 
             slots = new SlotView[board.SlotCount];
             for (int i = 0; i < slots.Length; i++) slots[i] = SlotView.Create(this, slotLayer, i, board.slotType[i], SlotUI(i));
@@ -277,10 +284,75 @@ namespace Untangle.Game
             if (model.IsLocked(s, y.index)) { y.Wiggle(); Feedback.Play("bonk", 0.5f); return; }
             if (model.IsAsleep(s, y.index)) { y.ShakeHead(); return; }
             if (!model.CanMove(s, y.index)) { y.Wiggle(); return; }
-            if (selected != y.index) { y.Lift(true); Feedback.Play("boop", 0.6f); Feedback.Haptic("light"); }
+            if (selected != y.index)
+            {
+                y.Lift(true); Feedback.Play("boop", 0.6f); Feedback.Haptic("light");
+                ShowOptions(y.index);   // Nov 4: every free slot says yes or no the moment a yarn is picked up
+            }
         }
 
-        public void OnYarnUp(YarnView y, PointerEventData e) { if (selected != y.index && dragYarn < 0) y.Lift(false); }
+        public void OnYarnUp(YarnView y, PointerEventData e)
+        {
+            if (selected != y.index && dragYarn < 0)
+            {
+                y.Lift(false);
+                if (selected >= 0) ShowOptions(selected); else HideOptions();
+            }
+        }
+
+        // ---------------------------------------------------------------- options: which slots a held yarn can go to
+
+        void ShowOptions(int yarn)
+        {
+            var s = host.State;
+            options = new MoveResult[slots.Length];
+            for (int i = 0; i < slots.Length; i++)
+            {
+                if (i == s.yarnSlot[yarn] || !model.SlotFree(s, i)) { slots[i].SetLook(i == s.yarnSlot[yarn] ? SlotView.Look.Origin : SlotView.Look.Empty); continue; }
+                options[i] = model.TryMove(s, yarn, i);
+                slots[i].SetLook(options[i].ok ? SlotView.Look.Allowed : SlotView.Look.Blocked);
+            }
+        }
+
+        void HideOptions()
+        {
+            options = null;
+            if (slots != null) foreach (var sl in slots) sl.SetLook(SlotView.Look.Empty);
+        }
+
+        SlotView.Look RestLook(int slot)
+        {
+            if (options == null || slot < 0) return SlotView.Look.Empty;
+            if (dragYarn >= 0 && slot == host.State.yarnSlot[dragYarn]) return SlotView.Look.Origin;
+            var r = options[slot];
+            return r == null ? SlotView.Look.Empty : r.ok ? SlotView.Look.Allowed : SlotView.Look.Blocked;
+        }
+
+        MoveResult OptionAt(BoardState s, int yarn, int slot) => options != null && options[slot] != null ? options[slot] : model.TryMove(s, yarn, slot);
+
+        void FlagYarn(int y)
+        {
+            if (flaggedYarn == y) return;
+            if (flaggedYarn >= 0 && flaggedYarn < yarns.Length) yarns[flaggedYarn].SetBlocking(false);
+            flaggedYarn = y;
+            if (y >= 0) yarns[y].SetBlocking(true);
+        }
+
+        void ClearPreviewMarkers()
+        {
+            foreach (var m in previewMarkers) if (m != null) Destroy(m.gameObject);
+            previewMarkers.Clear();
+        }
+
+        /// Explains a refused move on the board: the yarn the wire would cut through rings red, the tooltip says why.
+        void ExplainRefusal(MoveResult r, int slot, bool flash)
+        {
+            if (r == null || r.ok) return;
+            string why = r.Reason();
+            if (flash && r.blockYarn >= 0) yarns[r.blockYarn].FlashBlocking();
+            if (why != null && slot >= 0) ShowTooltip(SlotUI(slot) + new Vector2(0, 42), why);
+            host.SetHintText(why);
+        }
 
         public void OnYarnBeginDrag(YarnView y, PointerEventData e)
         {
@@ -298,7 +370,9 @@ namespace Untangle.Game
             foreach (int w in model.IncidentWires(dragYarn)) wires[w].SetStyle(WireStyle.Preview, false);
             if (dragPartner >= 0) foreach (int w in model.IncidentWires(dragPartner)) wires[w].SetStyle(WireStyle.Preview, false);
             HideMarkersFor(dragYarn, dragPartner);
-            host.SetHintText("Wires preview the result. Counters update on drop.");
+            if (options == null) ShowOptions(dragYarn);
+            previewEval = null;
+            host.SetHintText(DragHint);
         }
 
         public void OnYarnDrag(YarnView y, PointerEventData e)
@@ -310,11 +384,11 @@ namespace Untangle.Game
             y.Rt.anchoredPosition = p;
             if (dragPartner >= 0) yarns[dragPartner].Rt.anchoredPosition = p + partnerOffset;
 
-            // nearest free slot within 32px
-            int best = -1; float bestD = 32f;
+            // nearest free slot within 36px (occupied slots never take a drop)
+            int best = -1; float bestD = 36f;
             for (int i = 0; i < slots.Length; i++)
             {
-                if (s.slotBroken[i] || i == s.yarnSlot[dragYarn]) continue;
+                if (i == s.yarnSlot[dragYarn] || !model.SlotFree(s, i)) continue;
                 float d = Vector2.Distance(SlotUI(i), p);
                 if (d < bestD) { bestD = d; best = i; }
             }
@@ -322,31 +396,44 @@ namespace Untangle.Game
             {
                 ClearHover(s);
                 hoverSlot = best;
-                hoverResult = best >= 0 ? model.TryMove(s, dragYarn, best) : null;
+                hoverResult = best >= 0 ? OptionAt(s, dragYarn, best) : null;
                 if (best >= 0)
                 {
                     bool ok = hoverResult.ok;
-                    slots[best].SetLook(ok ? SlotView.Look.Target : (model.YarnAtSlot(s, best) >= 0 ? SlotView.Look.Empty : SlotView.Look.Invalid));
+                    slots[best].SetLook(ok ? SlotView.Look.Target : SlotView.Look.Invalid);
                     if (hoverResult.partnerSlot >= 0) slots[hoverResult.partnerSlot].SetLook(ok ? SlotView.Look.Target : SlotView.Look.Invalid);
-                    if (ok)
-                    {
-                        int before = model.Crossings(s), after = model.Crossings(hoverResult.next);
-                        ShowTooltip(SlotUI(best) + new Vector2(70, 34), $"{before} → {after} crossings");
-                    }
-                    else HideTooltip();
+                    // No "5 → 2 crossings" bubble (Nov 3). Nov 4: the wires snap to the slot and show red + crossing dots
+                    // for the crossings the drop would make, so the result can be read off the board before letting go.
+                    if (ok) { previewEval = model.Evaluate(hoverResult.next); HideTooltip(); host.SetHintText(DragHint); }
+                    else { previewEval = null; FlagYarn(hoverResult.blockYarn); ExplainRefusal(hoverResult, best, false); }
+                    ShowPreviewMarkers(s);
                 }
-                else HideTooltip();
+                else { previewEval = null; host.SetHintText(DragHint); }
+            }
+            // magnet: near a free slot the ball leans toward it, so it sits with the wires that snap there
+            if (hoverSlot >= 0)
+            {
+                var q = Vector2.Lerp(p, SlotUI(hoverSlot), 0.6f);
+                y.Rt.anchoredPosition = q;
+                if (dragPartner >= 0) yarns[dragPartner].Rt.anchoredPosition = q + partnerOffset;
             }
             UpdateDragWires(s);
         }
 
         void UpdateDragWires(BoardState s)
         {
-            Vector2 Pos(int i) => yarns[i].Rt.anchoredPosition;
-            foreach (int w in model.IncidentWires(dragYarn)) wires[w].SetEnds(Pos(model.wires[w].a), Pos(model.wires[w].b));
-            if (dragPartner >= 0) foreach (int w in model.IncidentWires(dragPartner)) wires[w].SetEnds(Pos(model.wires[w].a), Pos(model.wires[w].b));
+            // over a slot the moving wires snap to it (that is where they would go); otherwise they follow the finger
+            var snap = hoverSlot >= 0 && hoverResult != null && hoverResult.next != null ? hoverResult.next : null;
+            Vector2 Pos(int i) => snap != null && (i == dragYarn || i == dragPartner) ? ToUI(model.YarnPos(snap, i)) : yarns[i].Rt.anchoredPosition;
+            foreach (int w in model.IncidentWires(dragYarn)) { wires[w].SetEnds(Pos(model.wires[w].a), Pos(model.wires[w].b)); wires[w].SetPreviewRed(PreviewRed(w)); }
+            if (dragPartner >= 0) foreach (int w in model.IncidentWires(dragPartner)) { wires[w].SetEnds(Pos(model.wires[w].a), Pos(model.wires[w].b)); wires[w].SetPreviewRed(PreviewRed(w)); }
             UpdateThreads(s);
             foreach (var t in threads) if (t.twin && t.view.gameObject.activeSelf) t.view.SetEnds(Pos(t.a), Pos(t.b));
+            if (previewEval != null)
+            {
+                for (int o = 0; o < obstacles.Length; o++) obstacles[o].SetDisturbed(previewEval.obstacleDisturbed[o], false);
+                return;
+            }
             // Mochi turns Disturbed immediately as a preview
             var e = model.Evaluate(s);
             for (int o = 0; o < obstacles.Length; o++)
@@ -366,6 +453,43 @@ namespace Untangle.Game
 
         static float DistToSeg(Vector2 p, Vector2 a, Vector2 b) => Vector2.Distance(p, ClosestOnSegment(a, b, p));
 
+        bool PreviewRed(int w)
+        {
+            if (hoverResult != null && !hoverResult.ok) return w == hoverResult.blockWire || w == hoverResult.blockWire2;
+            return previewEval != null && previewEval.wireRed[w];
+        }
+
+        /// Crossing dots (and Mochi markers) the hovered drop would add, drawn on the moving wires only.
+        void ShowPreviewMarkers(BoardState s)
+        {
+            ClearPreviewMarkers();
+            if (previewEval == null || hoverResult == null || hoverResult.next == null) return;
+            var next = hoverResult.next;
+            bool Moving(int w) => Touches(w, dragYarn, dragPartner);
+            foreach (var c in previewEval.crossPairs)
+            {
+                if (!Moving(c.w1) && !Moving(c.w2)) continue;
+                previewMarkers.Add(PreviewMarker("crossing_marker", 16, ToUI(c.p)));
+            }
+            foreach (var b in previewEval.blocked)
+            {
+                if (!Moving(b.wire)) continue;
+                var a = ToUI(model.YarnPos(next, model.wires[b.wire].a)); var z = ToUI(model.YarnPos(next, model.wires[b.wire].b));
+                previewMarkers.Add(PreviewMarker("blocked_marker", 20, ClosestOnSegment(a, z, ToUI(model.obstacles[b.obstacle].c))));
+            }
+        }
+
+        Image PreviewMarker(string sprite, float size, Vector2 pos)
+        {
+            var m = UI.Icon(markerLayer, "Preview " + sprite, sprite, size);
+            m.rectTransform.anchorMin = m.rectTransform.anchorMax = new Vector2(0, 1);
+            m.rectTransform.anchoredPosition = pos;
+            m.color = new Color(1, 1, 1, 0.9f);
+            m.rectTransform.localScale = Vector3.one * 0.5f;
+            m.rectTransform.DOScale(1f, 0.12f).SetEase(Ease.OutBack);
+            return m;
+        }
+
         void HideMarkersFor(int y1, int y2)
         {
             foreach (var kv in markers)
@@ -382,10 +506,13 @@ namespace Untangle.Game
 
         void ClearHover(BoardState s)
         {
-            if (hoverSlot >= 0) slots[hoverSlot].SetLook(SlotView.Look.Empty);
-            if (hoverResult != null && hoverResult.partnerSlot >= 0) slots[hoverResult.partnerSlot].SetLook(SlotView.Look.Empty);
+            if (hoverSlot >= 0) slots[hoverSlot].SetLook(RestLook(hoverSlot));
+            if (hoverResult != null && hoverResult.partnerSlot >= 0 && hoverResult.partnerSlot < slots.Length) slots[hoverResult.partnerSlot].SetLook(RestLook(hoverResult.partnerSlot));
             if (dragYarn >= 0) slots[s.yarnSlot[dragYarn]].SetLook(SlotView.Look.Origin);
-            hoverSlot = -1; hoverResult = null;
+            hoverSlot = -1; hoverResult = null; previewEval = null;
+            ClearPreviewMarkers();
+            FlagYarn(-1);
+            HideTooltip();
         }
 
         public void OnYarnEndDrag(YarnView y, PointerEventData e)
@@ -394,7 +521,7 @@ namespace Untangle.Game
             var s = host.State;
             int slot = hoverSlot; var r = hoverResult;
             ClearHover(s);
-            slots[s.yarnSlot[dragYarn]].SetLook(SlotView.Look.Empty);
+            HideOptions();
             HideTooltip();
             int partner = dragPartner;
             dragYarn = dragPartner = -1;
@@ -409,10 +536,16 @@ namespace Untangle.Game
                 host.CommitMove(r, false);
                 return;
             }
-            // A2 invalid drop: slot shakes, yarn flies back, no move used
+            // A2 invalid drop: slot shakes, yarn flies back, no move used. Nov 4: and the board says why.
             if (slot >= 0) slots[slot].Shake();
-            if (r != null && r.partnerSlot >= 0) slots[r.partnerSlot].Shake();
+            if (r != null && r.partnerSlot >= 0 && r.partnerSlot < slots.Length) slots[r.partnerSlot].Shake();
             Feedback.Play("bonk"); Feedback.Haptic("error");
+            if (r != null)
+            {
+                ExplainRefusal(r, slot, true);
+                DOVirtual.DelayedCall(1.6f, () => { if (this && dragYarn < 0) HideTooltip(); });
+                host.OnMoveRefused(r);
+            }
             float delay = slot >= 0 ? 0.24f : 0f;
             DOVirtual.DelayedCall(delay, () =>
             {
@@ -446,17 +579,23 @@ namespace Untangle.Game
             Deselect();
             selected = y.index;
             y.Lift(true, true);
-            for (int i = 0; i < slots.Length; i++)
-                if (model.SlotFree(s, i) && model.TryMove(s, selected, i).ok) slots[i].SetLook(SlotView.Look.Target);
-            host.SetHintText("Tap a glowing circle to move the yarn there");
+            ShowOptions(selected);
+            host.SetHintText("Tap a green circle to move the yarn there");
         }
 
         public void OnSlotClicked(int slot)
         {
             if (!Interactive || selected < 0) { Deselect(); return; }
             var s = host.State;
-            var r = model.TryMove(s, selected, slot);
-            if (!r.ok) { slots[slot].Shake(); Feedback.Play("bonk"); Feedback.Haptic("error"); return; }
+            var r = OptionAt(s, selected, slot);
+            if (!r.ok)
+            {
+                slots[slot].Shake(); Feedback.Play("bonk"); Feedback.Haptic("error");
+                ExplainRefusal(r, slot, true);
+                host.OnMoveRefused(r);
+                return;
+            }
+            HideTooltip();
             var y = yarns[selected];
             Deselect(false);
             y.ArcTo(SlotUI(slot), 0.55f);
@@ -472,7 +611,8 @@ namespace Untangle.Game
         {
             if (selected >= 0 && drop) yarns[selected].Lift(false);
             selected = -1;
-            if (slots != null) foreach (var sl in slots) sl.SetLook(SlotView.Look.Empty);
+            HideOptions();
+            HideTooltip();
             host?.SetHintText(null);
         }
 
@@ -520,7 +660,7 @@ namespace Untangle.Game
             {
                 float t = i / (float)dots; float u = 1 - t;
                 Vector2 p = u * u * a + 2 * u * t * ctrl + t * t * b;
-                if (Vector2.Distance(p, a) < 34 || Vector2.Distance(p, b) < 34) continue;
+                if (Vector2.Distance(p, a) < 30 || Vector2.Distance(p, b) < 30) continue;
                 var d = UI.Img(hintRoot, "Dot", Art.Get("ui_dot"), Palette.MintDark, 5, 5);
                 d.rectTransform.anchorMin = d.rectTransform.anchorMax = new Vector2(0, 1);
                 d.rectTransform.anchoredPosition = p;
@@ -538,7 +678,7 @@ namespace Untangle.Game
 
         Image Ring(RectTransform parent, string name, string sprite, Vector2 pos, float delay)
         {
-            var r = UI.Img(parent, name, Art.Get(sprite), Palette.Mint, 72, 72);
+            var r = UI.Img(parent, name, Art.Get(sprite), Palette.Mint, 62, 62);
             r.rectTransform.anchorMin = r.rectTransform.anchorMax = new Vector2(0, 1);
             r.rectTransform.anchoredPosition = pos;
             r.rectTransform.localScale = Vector3.one * 0.6f;

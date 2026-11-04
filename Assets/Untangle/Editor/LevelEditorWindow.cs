@@ -19,6 +19,7 @@ namespace Untangle.EditorTools
         static readonly string[] SlotTypes = { "normal", "switch", "thin" };
         static readonly string[] Locks = { "none", "permanent", "switch" };
         static readonly string[] Intros = { "", "sleepingMochi", "switch", "sleepy", "twins", "thin" };
+        static readonly string[] TierNames = { "Normal (+3)", "Difficult (+2)", "Paywall (+1)" };
 
         LevelData level;
         string path;
@@ -37,6 +38,11 @@ namespace Untangle.EditorTools
         string[] files = new string[0];
         int fileIndex = -1;
         Rect boardRect; float scale = 1.3f;
+        // generator
+        bool genOpen;
+        GenSettings gen = new GenSettings();
+        List<GenCandidate> candidates = new List<GenCandidate>();
+        int candidateIndex = -1;
 
         static readonly float[] GridX = { 40, 105, 171, 237, 302 };
         static readonly float[] GridY = { 46, 126, 206, 286, 366 };
@@ -96,7 +102,9 @@ namespace Untangle.EditorTools
             sideScroll = GUILayout.BeginScrollView(sideScroll);
             DrawLevelPanel();
             DrawSelectionPanel();
+            DrawDifficulty();
             DrawReport();
+            DrawGenerator();
             GUILayout.EndScrollView();
             GUILayout.EndArea();
         }
@@ -340,9 +348,11 @@ namespace Untangle.EditorTools
             level.id = EditorGUILayout.IntField("Id", level.id);
             level.name = EditorGUILayout.TextField("Name", level.name);
             level.tutorial = EditorGUILayout.Toggle("Tutorial (no limit)", level.tutorial);
+            int ti = Mathf.Max(0, System.Array.IndexOf(Progression.Tiers, Progression.TierOf(level)));
+            level.tier = Progression.Tiers[EditorGUILayout.Popup(new GUIContent("Tier", "Normal +3 spare moves · Difficult +2 · Paywall +1 (one solution)"), ti, TierNames)];
             int ii = Mathf.Max(0, System.Array.IndexOf(Intros, level.intro ?? ""));
             level.intro = Intros[EditorGUILayout.Popup("Intro popup", ii, Intros.Select(s => s == "" ? "(none)" : s).ToArray())];
-            level.moves = EditorGUILayout.IntField(new GUIContent("Moves (0 = auto)", "Hand-set value overrides optimal + chapter buffer"), level.moves);
+            level.moves = EditorGUILayout.IntField(new GUIContent("Moves (0 = auto)", "Hand-set value overrides optimal + tier buffer"), level.moves);
             if (EditorGUI.EndChangeCheck()) Changed();
             using (new EditorGUILayout.HorizontalScope())
             {
@@ -404,6 +414,112 @@ namespace Untangle.EditorTools
             EditorGUILayout.Space();
         }
 
+        void DrawDifficulty()
+        {
+            var r = report?.difficulty;
+            if (r == null) return;
+            EditorGUILayout.LabelField("Difficulty", EditorStyles.boldLabel);
+            if (!r.Solved) { EditorGUILayout.LabelField(r.hitLimit ? "Too big to measure (node limit)" : "Not solvable"); EditorGUILayout.Space(); return; }
+            var big = new GUIStyle(EditorStyles.boldLabel) { fontSize = 20 };
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                GUILayout.Label($"{r.score:0.0}", big, GUILayout.Width(52));
+                string tier = Progression.TierOf(level);
+                string fit = r.fits == tier ? $"fits {Cap(tier)}" : $"numbers fit {Cap(r.fits)}, tier is {Cap(tier)}";
+                GUILayout.Label($"/ 10\n{fit}", EditorStyles.miniLabel);
+            }
+            Row("Optimal", $"{r.optimal} moves", "Shortest solution");
+            Row("Solutions", r.solutions == 1 ? "1 (unique)" : r.SolutionsText, "Distinct optimal move sequences. Paywall needs exactly 1");
+            Row("First moves", $"{r.firstMoves} legal · {r.firstMovesBetter} lower the count", "Fewer legal first moves = easier to think through; if every first move lowers the count the level reads as obvious");
+            Row("Worse before better", r.worseBeforeBetter ? "yes" : "no", "Yes = no solution exists that only ever lowers the crossing count, so greedy play gets stuck. Only Difficult/Paywall after level 20");
+            Row("Greedy win", r.greedyWin < 0 ? "-" : $"{r.greedyWin:P0}{(r.greedyCapped ? " (estimate)" : "")}", "Chance to win (within the move limit) by always picking any move that lowers the crossing count. High = the count guides the player; low = many 'better' moves are traps. Breathers 50%+, Normal 20%+");
+            Row("Yarns moved", $"{r.yarnsMoved} / {r.movableYarns}", "Yarns the optimal solution moves (Paywall: aim for nearly all)");
+            Row("Spare slots", r.spareSlots.ToString(), "Normal 3-4 · Difficult and Paywall 2");
+            Row("States searched", r.explored.ToString("N0"), "Breadth-first states up to the optimal depth");
+            EditorGUILayout.Space();
+        }
+
+        void Row(string label, string value, string tip) => EditorGUILayout.LabelField(new GUIContent(label, tip), new GUIContent(value, tip));
+        static string Cap(string s) => string.IsNullOrEmpty(s) ? s : char.ToUpper(s[0]) + s.Substring(1);
+
+        void DrawGenerator()
+        {
+            EditorGUILayout.Space();
+            genOpen = EditorGUILayout.Foldout(genOpen, "Generator", true, EditorStyles.foldoutHeader);
+            if (!genOpen) return;
+            EditorGUILayout.HelpBox("Lays out a solved board on the Figma grid, scrambles it with legal moves, solves it, adds the mechanics so they change the solution, and keeps the best candidates. Pick one to load it here, then polish and Save.", MessageType.None);
+            if (GUILayout.Button($"Use the 50-level plan for level {level.id}"))
+            {
+                var c = LevelCurve.For(level.id);
+                if (c != null) gen = c; else ShowNotification(new GUIContent($"Level {level.id} is hand-made in the plan"));
+            }
+            gen.id = level.id;
+            int ti = Mathf.Max(0, System.Array.IndexOf(Progression.Tiers, gen.tier));
+            gen.tier = Progression.Tiers[EditorGUILayout.Popup("Tier", ti, TierNames)];
+            gen.yarns = EditorGUILayout.IntSlider("Yarn", gen.yarns, 4, 8);
+            gen.spare = EditorGUILayout.IntSlider(new GUIContent("Spare slots", "Normal 3-4 · Difficult / Paywall 2"), gen.spare, 1, 5);
+            gen.wireRatio = EditorGUILayout.Slider(new GUIContent("Wires per yarn", "Hard levels 1.8-2"), gen.wireRatio, 1f, 2.2f);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                EditorGUILayout.PrefixLabel("Optimal moves");
+                gen.minOptimal = EditorGUILayout.IntField(gen.minOptimal, GUILayout.Width(40));
+                GUILayout.Label("to", GUILayout.Width(18));
+                gen.maxOptimal = EditorGUILayout.IntField(gen.maxOptimal, GUILayout.Width(40));
+                gen.minOptimal = Mathf.Clamp(gen.minOptimal, 1, 12); gen.maxOptimal = Mathf.Clamp(gen.maxOptimal, gen.minOptimal, 12);
+            }
+            int si = Mathf.Max(0, System.Array.IndexOf(StartStyle.All, gen.style));
+            gen.style = StartStyle.All[EditorGUILayout.Popup(new GUIContent("Start", "Quiet: few crossings (≤3) but many moves · Busy: many crossings (6+)"), si, new[] { "Any", "Quiet (few crossings, many moves)", "Busy (many crossings)" })];
+            EditorGUILayout.LabelField("Mechanics", EditorStyles.miniBoldLabel);
+            var mech = new List<string>(gen.mechanics ?? new string[0]);
+            using (new EditorGUILayout.HorizontalScope())
+                for (int i = 0; i < Mech.All.Length; i++)
+                {
+                    bool on = mech.Contains(Mech.All[i]);
+                    bool nv = GUILayout.Toggle(on, Mech.All[i], EditorStyles.miniButton);
+                    if (nv && !on) mech.Add(Mech.All[i]); else if (!nv && on) mech.Remove(Mech.All[i]);
+                }
+            gen.mechanics = mech.ToArray();
+            gen.gentle = EditorGUILayout.Toggle(new GUIContent("Gentle", "Breather: short end of the range, crossings guide well (greedy win 50%+)"), gen.gentle);
+            gen.allowWbb = EditorGUILayout.Toggle(new GUIContent("Allow step back", "May need a move that adds crossings first. Plan: Difficult/Paywall after level 20 only"), gen.allowWbb);
+            gen.greedyTarget = EditorGUILayout.Slider(new GUIContent("Greedy win target", "Wanted chance that picking any crossing-lowering move wins. 1 = forgiving, 0 = full of traps"), gen.greedyTarget, 0f, 1f);
+            gen.attempts = EditorGUILayout.IntSlider("Attempts", gen.attempts, 50, 2000);
+            gen.seed = EditorGUILayout.IntField(new GUIContent("Seed (0 = random)"), gen.seed);
+            if (GUILayout.Button("Generate", GUILayout.Height(24))) RunGenerator();
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                var style = new GUIStyle(EditorStyles.miniButton) { alignment = TextAnchor.MiddleLeft, fontStyle = i == candidateIndex ? FontStyle.Bold : FontStyle.Normal };
+                if (GUILayout.Button((i == candidateIndex ? "▶ " : "") + candidates[i].Summary, style)) LoadCandidate(i);
+            }
+            if (candidates.Count > 0) EditorGUILayout.LabelField("✓ = meets the target · WBB = worse before better", EditorStyles.miniLabel);
+        }
+
+        void RunGenerator()
+        {
+            if (dirty && path != null && !EditorUtility.DisplayDialog("Unsaved changes", "Generated candidates replace the level on the board. Discard your changes?", "Generate", "Cancel")) return;
+            var s = gen.Copy(); s.id = level.id;
+            try
+            {
+                candidates = LevelGenerator.Generate(s, t => !EditorUtility.DisplayCancelableProgressBar("Untangle generator", $"Level {s.id} · {s.tier} · attempt {(int)(t * s.attempts)} / {s.attempts}", t));
+            }
+            finally { EditorUtility.ClearProgressBar(); }
+            candidateIndex = -1;
+            if (candidates.Count > 0) LoadCandidate(0);
+            else ShowNotification(new GUIContent("No candidates: loosen the target"));
+        }
+
+        void LoadCandidate(int i)
+        {
+            candidateIndex = i;
+            var d = LevelValidator.Clone(candidates[i].level);
+            d.solution = candidates[i].level.solution; d.meta = candidates[i].level.meta;
+            d.id = level.id; d.name = level.name; d.intro = level.intro;
+            Undo();
+            level = d; Normalize(); ClearSel();
+            string target = $"{LevelFolder}/level_{level.id:000}.json";
+            path = File.Exists(target) ? target : null;
+            Changed();
+        }
+
         void DrawReport()
         {
             if (report == null) return;
@@ -430,9 +546,18 @@ namespace Untangle.EditorTools
             var rep = LevelValidator.Validate(level);
             level.meta.startCrossings = rep.startCrossings;
             level.meta.optimal = Mathf.Max(0, rep.optimal);
+            if (rep.difficulty != null)
+            {
+                level.meta.difficulty = rep.difficulty.score;
+                level.meta.solutions = rep.difficulty.solutions;
+                level.meta.firstMoves = rep.difficulty.firstMoves;
+                level.meta.worseBeforeBetter = rep.difficulty.worseBeforeBetter;
+                level.meta.greedyWin = rep.difficulty.greedyWin;
+            }
             level.solution = rep.solution.Select(m => new MoveData { yarn = level.yarns[m.yarn].id, slot = level.slots[m.slot].id }).ToArray();
             if (!rep.Ok && !EditorUtility.DisplayDialog("Level has errors", string.Join("\n", rep.errors), "Save anyway", "Cancel")) return;
             string target = $"{LevelFolder}/level_{level.id:000}.json";
+            if (path != target && File.Exists(target) && !EditorUtility.DisplayDialog("Level exists", $"{Path.GetFileName(target)} already exists. Overwrite it?", "Overwrite", "Cancel")) return;
             if (path != null && path != target && File.Exists(path) && EditorUtility.DisplayDialog("Id changed", $"Rename {Path.GetFileName(path)} to {Path.GetFileName(target)}?", "Rename", "Keep both"))
                 AssetDatabase.DeleteAsset(path);
             File.WriteAllText(target, JsonUtility.ToJson(level, true));

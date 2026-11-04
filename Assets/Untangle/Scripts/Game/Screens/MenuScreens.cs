@@ -25,9 +25,9 @@ namespace Untangle.Game
 
         RectTransform At(RectTransform rt, Vector2 p) { rt.anchorMin = rt.anchorMax = new Vector2(0, 1); rt.anchoredPosition = new Vector2(p.x, -p.y); return rt; }
 
-        public Image Slot(Vector2 p, string sprite = "slot_empty") { var s = UI.Icon(root, "Slot", sprite, 48); At(s.rectTransform, p); return s; }
+        public Image Slot(Vector2 p, string sprite = "slot_empty") { var s = UI.Icon(root, "Slot", sprite, 40); At(s.rectTransform, p); return s; }
 
-        public RectTransform Yarn(string id, string state, string color, Vector2 p, float size = 48)
+        public RectTransform Yarn(string id, string state, string color, Vector2 p, float size = 40)
         {
             var y = UI.Img(root, "Yarn " + id, Art.Yarn(state, color), Color.white, size, size);
             yarns[id] = At(y.rectTransform, p);
@@ -344,7 +344,7 @@ namespace Untangle.Game
             float y0 = 508;
             Rule(y0, "crossing_marker", "Red wire = crossing. Fix them all!");
             Rule(y0 + 62, "yarn_Locked_Grey", "Locked yarn can't move.");
-            Rule(y0 + 124, "slot_empty", "Only drop on an empty circle.");
+            Rule(y0 + 124, "slot_invalid", "Wires can't pass through a yarn ball.");
 
             var go = UI.Pill(root, "Got it! Let's play", UI.Style.Primary, () => app.StartLevel(Levels.Current, Transition.PushLeft), 19);
             UI.Bottom((RectTransform)go.transform, 24, 754, 342, 60, 810);

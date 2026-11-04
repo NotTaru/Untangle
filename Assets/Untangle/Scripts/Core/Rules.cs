@@ -65,13 +65,35 @@ namespace Untangle.Core
         public readonly List<int> unlockedYarns = new List<int>();
         public int pressedSwitch = -1;
         public readonly List<int> fellAsleep = new List<int>();
+        // why a move was refused, so the board can point at it
+        public int blockWire = -1;      // WireThroughYarn / WireOverlap: the wire that breaks the rule
+        public int blockYarn = -1;      // WireThroughYarn: the yarn ball it would cut through
+        public int blockWire2 = -1;     // WireOverlap: the wire it would lie on
+
+        /// One short sentence for the player.
+        public string Reason()
+        {
+            switch (fail)
+            {
+                case MoveFail.WireThroughYarn: return "A wire can't pass through a yarn ball";
+                case MoveFail.WireOverlap: return "Two wires can't lie on top of each other";
+                case MoveFail.PartnerBlocked: return "Its twin has no free spot to copy the move";
+                case MoveFail.SlotTaken: return "That spot is taken";
+                case MoveFail.SlotBroken: return "That lace slot is torn";
+                case MoveFail.NotMovable: return "This yarn can't move";
+                default: return null;
+            }
+        }
     }
 
     /// Static description of a level plus the rules. Pure C# so it can be unit-tested and used by the editor tool.
     public class Board
     {
-        public const float YarnRadius = 24f;        // pass-through rule (Figma: wire passes a node = invalid)
-        public const float DesignClearance = 26f;   // GDD level-design guideline (editor warning only)
+        // Nov 4: yarn balls are drawn 40px (r 20) and wires 5px wide, so a wire closer than 22px to a yarn's centre
+        // visibly touches the ball. The rule now matches what the player sees (was 24 with 48px balls).
+        public const float YarnVisualRadius = 20f;
+        public const float YarnRadius = 22f;        // pass-through rule: a wire may not touch another yarn ball
+        public const float DesignClearance = 24f;   // level-design guideline: leave a visible gap of 1.5px+ (editor warning only)
         public const float MarkerSpacing = 34f;     // GDD: crossing dots at least 34px apart (editor warning only)
         public const float BoardW = 342f, BoardH = 412f;
 
@@ -229,8 +251,12 @@ namespace Untangle.Core
         public int Crossings(BoardState s) => Evaluate(s).crossings;
 
         /// Checks the "no overlapping wires / no wire through a yarn" rule for wires touching the moved yarns.
-        public MoveFail CheckLayout(BoardState s, IList<int> moved)
+        public MoveFail CheckLayout(BoardState s, IList<int> moved) => CheckLayout(s, moved, out _, out _, out _);
+
+        /// Same check, and reports the offending wire plus the yarn it cuts through (or the wire it overlaps).
+        public MoveFail CheckLayout(BoardState s, IList<int> moved, out int badWire, out int badYarn, out int badWire2)
         {
+            badWire = badYarn = badWire2 = -1;
             for (int w = 0; w < wires.Length; w++)
             {
                 if (!WireAlive(s, w)) continue;
@@ -242,14 +268,14 @@ namespace Untangle.Core
                     for (int v = 0; v < wires.Length; v++)
                     {
                         if (v == w || !WireAlive(s, v)) continue;
-                        if (Geo.CollinearOverlap(a, b, YarnPos(s, wires[v].a), YarnPos(s, wires[v].b))) return MoveFail.WireOverlap;
+                        if (Geo.CollinearOverlap(a, b, YarnPos(s, wires[v].a), YarnPos(s, wires[v].b))) { badWire = w; badWire2 = v; return MoveFail.WireOverlap; }
                     }
                 }
                 for (int y = 0; y < YarnCount; y++)
                 {
                     if (!Alive(s, y) || y == wi.a || y == wi.b) continue;
                     if (!touches && !Contains(moved, y)) continue;
-                    if (Geo.DistPointSegment(YarnPos(s, y), a, b) < YarnRadius) return MoveFail.WireThroughYarn;
+                    if (Geo.DistPointSegment(YarnPos(s, y), a, b) < YarnRadius) { badWire = w; badYarn = y; return MoveFail.WireThroughYarn; }
                 }
             }
             return MoveFail.None;
@@ -283,8 +309,8 @@ namespace Untangle.Core
                 r.partner = p; r.partnerSlot = ps;
             }
 
-            var layout = CheckLayout(next, moved);
-            if (layout != MoveFail.None) { r.fail = layout; return r; }
+            var layout = CheckLayout(next, moved, out r.blockWire, out r.blockYarn, out r.blockWire2);
+            if (layout != MoveFail.None) { r.fail = layout; r.next = next; return r; }
 
             foreach (int m in moved)
             {

@@ -18,7 +18,8 @@ namespace Untangle.Game
         public Vector2 home;
 
         RectTransform visual;   // scaled/animated child so the hit area stays put
-        Image body, ring, shadow, eraserRing;
+        public const float Size = 40f;
+        Image body, ring, shadow, eraserRing, warnRing;
         RectTransform sleepyBadge; Text sleepyText;
         Image twinBadge;
         Coroutine pout;
@@ -35,13 +36,17 @@ namespace Untangle.Game
             hit.sprite = Art.Get("ui_circle"); hit.color = new Color(1, 1, 1, 0f); hit.raycastTarget = true;
             var v = rt.gameObject.AddComponent<YarnView>();
             v.Rt = rt; v.index = index; v.color = color; v.board = board; v.home = pos;
-            v.visual = UI.Rect(rt, "Visual"); v.visual.sizeDelta = new Vector2(48, 48);
-            v.shadow = UI.Img(v.visual, "Shadow", Art.Get("ui_circle"), new Color(0.89f, 0.35f, 0.5f, 0.0f), 50, 50);
-            v.shadow.rectTransform.anchoredPosition = new Vector2(0, -6);
-            v.ring = UI.Img(v.visual, "Ring", Art.Get("ui_ring"), new Color(1, 1, 1, 0), 54, 54);
-            v.body = UI.Img(v.visual, "Body", Art.Get("yarn_Default_" + color), Color.white, 48, 48);
-            v.eraserRing = UI.Icon(rt, "EraserRing", "eraser_target", 64);
+            // Nov 4: drawn at 40px (was 48); the 52px hit area stays so it is still easy to grab
+            float d = Size;
+            v.visual = UI.Rect(rt, "Visual"); v.visual.sizeDelta = new Vector2(d, d);
+            v.shadow = UI.Img(v.visual, "Shadow", Art.Get("ui_circle"), new Color(0.89f, 0.35f, 0.5f, 0.0f), d + 2, d + 2);
+            v.shadow.rectTransform.anchoredPosition = new Vector2(0, -5);
+            v.ring = UI.Img(v.visual, "Ring", Art.Get("ui_ring"), new Color(1, 1, 1, 0), d + 6, d + 6);
+            v.body = UI.Img(v.visual, "Body", Art.Get("yarn_Default_" + color), Color.white, d, d);
+            v.eraserRing = UI.Icon(rt, "EraserRing", "eraser_target", d + 14);
             v.eraserRing.enabled = false;
+            v.warnRing = UI.Img(rt, "BlockRing", Art.Get("ui_ring"), new Color(Palette.WireRed.r, Palette.WireRed.g, Palette.WireRed.b, 0), d + 12, d + 12);
+            v.warnRing.raycastTarget = false;
             return v;
         }
 
@@ -116,7 +121,7 @@ namespace Untangle.Game
             {
                 var border = UI.Round(Rt, "SleepyBadge", Palette.WireNormal, 10);
                 sleepyBadge = border.rectTransform; sleepyBadge.sizeDelta = new Vector2(32, 21);
-                sleepyBadge.anchoredPosition = new Vector2(0, 30);
+                sleepyBadge.anchoredPosition = new Vector2(0, 27);
                 var fill = UI.Round(sleepyBadge, "Fill", Color.white, 9); UI.Stretch(fill.rectTransform, 2, 2, 2, 2);
                 sleepyText = UI.Txt(sleepyBadge, "", 12, Palette.Text, Fonts.Title); UI.Stretch(sleepyText.rectTransform);
             }
@@ -129,7 +134,7 @@ namespace Untangle.Game
             if (on && twinBadge == null)
             {
                 twinBadge = UI.Icon(Rt, "TwinBadge", "twin_badge", 20);
-                twinBadge.rectTransform.anchoredPosition = new Vector2(18, -18);
+                twinBadge.rectTransform.anchoredPosition = new Vector2(15, -15);
             }
             if (twinBadge != null) twinBadge.gameObject.SetActive(on);
         }
@@ -147,6 +152,31 @@ namespace Untangle.Game
         }
 
         public void SetDim(bool dim) => UI.Group(gameObject).alpha = dim ? 0.45f : 1f;
+
+        /// Red ring: "this is the yarn ball the wire would cut through". Pulses while on; flash = blink twice and fade.
+        public void SetBlocking(bool on)
+        {
+            if (warnRing == null) return;
+            warnRing.DOKill(); warnRing.rectTransform.DOKill();
+            warnRing.rectTransform.localScale = Vector3.one;
+            var c = Palette.WireRed;
+            if (!on) { warnRing.color = new Color(c.r, c.g, c.b, 0); return; }
+            warnRing.color = new Color(c.r, c.g, c.b, 0.95f);
+            warnRing.rectTransform.DOScale(1.12f, 0.28f).SetLoops(-1, LoopType.Yoyo).SetEase(Ease.InOutSine);
+        }
+
+        public void FlashBlocking()
+        {
+            if (warnRing == null) return;
+            var c = Palette.WireRed;
+            warnRing.DOKill(); warnRing.rectTransform.DOKill(); warnRing.rectTransform.localScale = Vector3.one;
+            warnRing.color = new Color(c.r, c.g, c.b, 0);
+            DOTween.Sequence().SetTarget(warnRing)
+                .Append(Tw.Tint(warnRing, new Color(c.r, c.g, c.b, 1f), 0.1f)).Append(Tw.Tint(warnRing, new Color(c.r, c.g, c.b, 0.2f), 0.15f))
+                .Append(Tw.Tint(warnRing, new Color(c.r, c.g, c.b, 1f), 0.1f)).AppendInterval(0.5f)
+                .Append(Tw.Tint(warnRing, new Color(c.r, c.g, c.b, 0f), 0.3f));
+            Wiggle();
+        }
 
         // ---------- motion ----------
 

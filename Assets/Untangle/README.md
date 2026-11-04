@@ -34,15 +34,25 @@ Coordinates are slot centres on the 342 x 412 board (origin top-left, y down) �
 }
 ```
 - `type`: normal | switch | thin. `lock`: none | permanent | switch. `sleepy`: moves before it naps (0 = normal). `twin`: partner id (set on both).
-- `moves`: 0 = automatic (optimal + chapter buffer from the GDD); any number > 0 overrides it. `tutorial: true` = no limit.
+- `moves`: 0 = automatic (optimal + tier buffer: Normal +3, Difficult +2, Paywall +1); any number > 0 overrides it. `tutorial: true` = no limit.
 - `solution` and `meta` are written by the Level Editor on save.
 
 ## Level Editor
 Tools: Select/Move, + Slot, + Yarn, Wire (click two yarn; hold Shift to chain), + Mochi, Delete. "Figma grid" snaps to the
 40/105/171/237/302 × 46/126/206/286/366 grid. The panel shows start crossings, optimal solution (step slider previews it), the
-move limit, and errors/warnings: unsolvable, wire through a yarn, overlapping wires, dots closer than 34px, wire closer than
-26px to a yarn, fewer than 2 spare slots, slot too close to a cushion, and side mechanics that are not actually needed.
+move limit, and errors/warnings: unsolvable, wire through a yarn (closer than 22px to its centre), overlapping wires, dots closer than 34px, wire closer than
+25px to a yarn, fewer than 2 spare slots, slot too close to a cushion, and side mechanics that are not actually needed.
 **Play test** saves and starts Play mode directly in that level.
+
+## Drop rule and readability (Nov 4)
+- Yarn balls are drawn 40px and slots 40px. A drop is refused when a wire would come within 22px of another yarn's centre,
+  i.e. when it would visibly touch the ball (`Board.YarnRadius`).
+- Picking up a yarn marks every free slot green (allowed) or red X (blocked). Hovering a blocked slot rings the yarn in the way
+  and says why; the first refused drop shows a one-time "Keep wires clear" popup (`MechanicIntro.BlockedRule`).
+- Hovering an allowed slot snaps the dashed wires there and shows the crossing dots the drop would make.
+- The Crossings chip has a progress bar (start count → 0) and shows -N / +N after each move.
+- Levels: every Normal level, and every level up to 20, can be solved by only ever lowering the crossing count.
+  `meta.greedyWin` = chance of winning by always picking any count-lowering move (Level Editor: "Greedy win").
 
 ## Placeholders in this milestone
 - Shop packs show a toast — no IAP. Ads, daily rewards, themes: not built.
