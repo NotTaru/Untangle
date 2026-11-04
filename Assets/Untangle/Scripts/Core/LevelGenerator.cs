@@ -455,7 +455,7 @@ namespace Untangle.Core
             // hard levels up to 20 still let a careful greedy player through now and then
             bool readable = r.greedyWin < 0 || r.greedyWin >= (s.gentle ? 0.5f : s.tier == Progression.Normal ? 0.2f : s.id <= 20 ? 0.1f : 0f);
             // a wall of red for a short level reads as noise: each move should clear a handful at most
-            bool calm = r.startCrossings <= 2 * r.optimal + (s.tier != Progression.Normal ? 5 : 3);
+            bool calm = r.startCrossings <= 2 * r.optimal + (s.tier != Progression.Normal ? 2 : 3);
             // a single legal first move is "place whatever you can": give the player at least three to choose from
             bool choice = r.firstMoves >= 3;
             // along the solution no wire may graze a yarn ball (legal from 22px, but it looks like touching below 24)

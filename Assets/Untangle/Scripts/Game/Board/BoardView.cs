@@ -45,8 +45,9 @@ namespace Untangle.Game
         MoveResult[] options;          // every free slot's result for the yarn being held (null when nothing is held)
         Evaluation previewEval;        // board after the hovered legal move, for the preview dots
         int flaggedYarn = -1;
+        int tintedWire = -1; WireStyle tintedWas;   // a still wire the held ball would land on, shown red while hovering
         readonly List<Image> previewMarkers = new List<Image>();
-        const string DragHint = "Green circles are open. Dots show the crossings a drop would make.";
+        const string DragHint = "Green = open. Red shows what a drop would cross.";
         RectTransform tooltip; Text tooltipText;
         RectTransform hintRoot;
         bool solvedLook;
@@ -103,7 +104,7 @@ namespace Untangle.Game
             model = board;
             foreach (Transform t in new[] { slotLayer, threadLayer, wireLayer, obstacleLayer, markerLayer, yarnLayer, overlayLayer }) Clear(t);
             markers.Clear(); threads.Clear(); previewMarkers.Clear(); solvedLook = false;
-            dragYarn = selected = hoverSlot = -1; options = null; previewEval = null; flaggedYarn = -1;
+            dragYarn = selected = hoverSlot = -1; options = null; previewEval = null; flaggedYarn = -1; tintedWire = -1;
 
             slots = new SlotView[board.SlotCount];
             for (int i = 0; i < slots.Length; i++) slots[i] = SlotView.Create(this, slotLayer, i, board.slotType[i], SlotUI(i));
@@ -338,6 +339,43 @@ namespace Untangle.Game
             if (y >= 0) yarns[y].SetBlocking(true);
         }
 
+        /// While a yarn is held over a slot, the wires that don't move show the result too: red only if they would
+        /// still cross, and their crossing dots only if those crossings would remain. e = preview or current board.
+        void ApplyStill(Evaluation e)
+        {
+            var s = host.State;
+            for (int w = 0; w < wires.Length; w++)
+            {
+                if (!model.WireAlive(s, w) || Touches(w, dragYarn, dragPartner) || w == tintedWire) continue;
+                bool blocked = false; foreach (var b in e.blocked) if (b.wire == w) blocked = true;
+                wires[w].SetStyle(e.wireRed[w] ? (blocked ? WireStyle.Blocked : WireStyle.Crossing) : WireStyle.Normal, true);
+            }
+            var keep = new HashSet<string>();
+            foreach (var c in e.crossPairs) keep.Add(c.w1 + "x" + c.w2);
+            foreach (var b in e.blocked) keep.Add("b" + b.wire + "x" + b.obstacle);
+            foreach (var kv in markers)
+            {
+                var parts = kv.Key.TrimStart('b').Split('x');
+                bool moving = kv.Key[0] == 'b' ? Touches(int.Parse(parts[0]), dragYarn, dragPartner)
+                    : Touches(int.Parse(parts[0]), dragYarn, dragPartner) || Touches(int.Parse(parts[1]), dragYarn, dragPartner);
+                kv.Value.enabled = !moving && keep.Contains(kv.Key);
+            }
+        }
+
+        void TintWire(int w)
+        {
+            UntintWire();
+            if (w < 0 || Touches(w, dragYarn, dragPartner)) return;   // moving wires are already drawn by PreviewRed
+            tintedWire = w; tintedWas = wires[w].Style;
+            wires[w].SetStyle(WireStyle.Crossing, false);
+        }
+
+        void UntintWire()
+        {
+            if (tintedWire >= 0 && tintedWire < wires.Length) wires[tintedWire].SetStyle(tintedWas, false);
+            tintedWire = -1;
+        }
+
         void ClearPreviewMarkers()
         {
             foreach (var m in previewMarkers) if (m != null) Destroy(m.gameObject);
@@ -349,7 +387,20 @@ namespace Untangle.Game
         {
             if (r == null || r.ok) return;
             string why = r.Reason();
-            if (flash && r.blockYarn >= 0) yarns[r.blockYarn].FlashBlocking();
+            if (flash && r.blockYarn >= 0 && !r.BallOnWire) yarns[r.blockYarn].FlashBlocking();
+            if (flash && r.BallOnWire && r.blockWire >= 0 && model.WireAlive(host.State, r.blockWire))
+            {
+                // the wire the ball would have landed on blinks red, then goes back to its real look
+                int w = r.blockWire;
+                wires[w].SetStyle(WireStyle.Crossing, false);
+                DOVirtual.DelayedCall(1.2f, () =>
+                {
+                    if (!this || w == tintedWire || !model.WireAlive(host.State, w)) return;
+                    var e = model.Evaluate(host.State);
+                    bool blocked = false; foreach (var b in e.blocked) if (b.wire == w) blocked = true;
+                    wires[w].SetStyle(solvedLook ? WireStyle.Solved : e.wireRed[w] ? (blocked ? WireStyle.Blocked : WireStyle.Crossing) : WireStyle.Normal);
+                });
+            }
             if (why != null && slot >= 0) ShowTooltip(SlotUI(slot) + new Vector2(0, 42), why);
             host.SetHintText(why);
         }
@@ -404,11 +455,17 @@ namespace Untangle.Game
                     if (hoverResult.partnerSlot >= 0) slots[hoverResult.partnerSlot].SetLook(ok ? SlotView.Look.Target : SlotView.Look.Invalid);
                     // No "5 → 2 crossings" bubble (Nov 3). Nov 4: the wires snap to the slot and show red + crossing dots
                     // for the crossings the drop would make, so the result can be read off the board before letting go.
-                    if (ok) { previewEval = model.Evaluate(hoverResult.next); HideTooltip(); host.SetHintText(DragHint); }
-                    else { previewEval = null; FlagYarn(hoverResult.blockYarn); ExplainRefusal(hoverResult, best, false); }
+                    if (ok) { previewEval = model.Evaluate(hoverResult.next); ApplyStill(previewEval); HideTooltip(); host.SetHintText(DragHint); }
+                    else
+                    {
+                        previewEval = null;
+                        ApplyStill(model.Evaluate(s));
+                        if (hoverResult.BallOnWire) TintWire(hoverResult.blockWire); else FlagYarn(hoverResult.blockYarn);
+                        ExplainRefusal(hoverResult, best, false);
+                    }
                     ShowPreviewMarkers(s);
                 }
-                else { previewEval = null; host.SetHintText(DragHint); }
+                else { previewEval = null; ApplyStill(model.Evaluate(s)); host.SetHintText(DragHint); }
             }
             // magnet: near a free slot the ball leans toward it, so it sits with the wires that snap there
             if (hoverSlot >= 0)
@@ -512,6 +569,7 @@ namespace Untangle.Game
             hoverSlot = -1; hoverResult = null; previewEval = null;
             ClearPreviewMarkers();
             FlagYarn(-1);
+            UntintWire();
             HideTooltip();
         }
 

@@ -182,7 +182,7 @@ namespace Untangle.Game
             "switch" => ("Switch", "Put any yarn ball on the switch. It stays pressed, and the grey yarn its thread points to wakes up and can move.", "Press the switch", "The lock opens"),
             "sleepy" => ("Sleepy yarn", "The number shows how many moves this yarn has left. When it reaches 0, the yarn falls asleep and stays where it is.", "1 move left", "Then it naps for good"),
             "twins" => ("Twin yarn", "Twins are tied by a thin thread. Drag one and the other copies the move. If the partner's spot isn't free, neither moves.", "Drag one, both move", "Partner blocked = no move"),
-            "blocked" => ("Keep wires clear", "A wire can't pass through another yarn ball. Circles where that would happen show a red X, and the ball in the way rings red.", "Around the ball", "Through a ball = no"),
+            "blocked" => ("Keep wires clear", "Wires can't pass through a yarn ball, and a ball can't sit on a wire. Circles where that would happen show a red X.", "Around the ball", "Through a ball = no"),
             "thin" => ("Thin slot", "A yarn on a lace slot looks nervous: it can stay as long as it likes, but once it moves off, the lace tears and the slot is gone.", "Nervous, but safe", "Leave it, the lace tears"),
             _ => (null, null, null, null),
         };
@@ -200,6 +200,8 @@ namespace Untangle.Game
                 var tt = UI.Txt(tag.transform, key == BlockedRule ? "RULE" : "NEW", 11, Color.white, Fonts.Heavy); UI.Stretch(tt.rectTransform);
                 SheetKit.Title(sh, title, 60, 28);
                 var b = SheetKit.Line(sh, body, 108, 14, Palette.Text); b.rectTransform.sizeDelta = new Vector2(294, 60); UI.Wrap(b, 294);
+                // top-aligned under the title so a three-line body grows down, not up into the title
+                b.alignment = TextAnchor.UpperCenter; b.rectTransform.anchoredPosition = new Vector2(0, -(108 + 30));
                 Pane(sh, key, true, l, -71);
                 Pane(sh, key, false, r, 71);
                 SheetKit.Button(sh, "Got it", UI.Style.Primary, 336, sh.Close, 294);

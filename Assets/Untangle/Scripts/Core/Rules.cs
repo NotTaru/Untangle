@@ -70,12 +70,15 @@ namespace Untangle.Core
         public int blockYarn = -1;      // WireThroughYarn: the yarn ball it would cut through
         public int blockWire2 = -1;     // WireOverlap: the wire it would lie on
 
+        /// WireThroughYarn where the ball being moved would land on a wire (rather than its wire crossing another ball).
+        public bool BallOnWire => fail == MoveFail.WireThroughYarn && (blockYarn == yarn || (blockYarn >= 0 && blockYarn == partner));
+
         /// One short sentence for the player.
         public string Reason()
         {
             switch (fail)
             {
-                case MoveFail.WireThroughYarn: return "A wire can't pass through a yarn ball";
+                case MoveFail.WireThroughYarn: return BallOnWire ? "A yarn ball can't sit on a wire" : "A wire can't pass through a yarn ball";
                 case MoveFail.WireOverlap: return "Two wires can't lie on top of each other";
                 case MoveFail.PartnerBlocked: return "Its twin has no free spot to copy the move";
                 case MoveFail.SlotTaken: return "That spot is taken";

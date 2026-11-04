@@ -9,64 +9,64 @@
   "slots": [
     {
       "id": "s0",
-      "x": 171,
+      "x": 105,
       "y": 46,
       "type": "normal",
       "unlocks": []
     },
     {
       "id": "s1",
-      "x": 237,
-      "y": 46,
+      "x": 171,
+      "y": 206,
       "type": "normal",
       "unlocks": []
     },
     {
       "id": "s2",
-      "x": 40,
-      "y": 126,
-      "type": "normal",
-      "unlocks": []
-    },
-    {
-      "id": "s3",
-      "x": 105,
-      "y": 126,
-      "type": "normal",
-      "unlocks": []
-    },
-    {
-      "id": "s4",
-      "x": 171,
-      "y": 126,
-      "type": "normal",
-      "unlocks": []
-    },
-    {
-      "id": "s5",
-      "x": 237,
-      "y": 126,
-      "type": "normal",
-      "unlocks": []
-    },
-    {
-      "id": "s6",
       "x": 237,
       "y": 206,
       "type": "normal",
       "unlocks": []
     },
     {
-      "id": "s7",
-      "x": 40,
+      "id": "s3",
+      "x": 302,
+      "y": 206,
+      "type": "normal",
+      "unlocks": []
+    },
+    {
+      "id": "s4",
+      "x": 105,
       "y": 286,
       "type": "normal",
       "unlocks": []
     },
     {
-      "id": "s8",
-      "x": 105,
+      "id": "s5",
+      "x": 171,
       "y": 286,
+      "type": "normal",
+      "unlocks": []
+    },
+    {
+      "id": "s6",
+      "x": 237,
+      "y": 286,
+      "type": "normal",
+      "unlocks": []
+    },
+    {
+      "id": "s7",
+      "x": 40,
+      "y": 366,
+      "type": "normal",
+      "unlocks": []
+    },
+    {
+      "id": "s8",
+      "x": 237,
+      "y": 366,
       "type": "normal",
       "unlocks": []
     },
@@ -81,54 +81,22 @@
   "yarns": [
     {
       "id": "A",
-      "slot": "s0",
+      "slot": "s2",
       "color": "Mint",
-      "lock": "none",
-      "sleepy": 0,
-      "twin": ""
-    },
-    {
-      "id": "B",
-      "slot": "s6",
-      "color": "Pink",
-      "lock": "none",
-      "sleepy": 0,
-      "twin": "C"
-    },
-    {
-      "id": "C",
-      "slot": "s5",
-      "color": "Pink",
       "lock": "none",
       "sleepy": 0,
       "twin": "B"
     },
     {
-      "id": "D",
-      "slot": "s2",
-      "color": "Lavender",
-      "lock": "none",
-      "sleepy": 0,
-      "twin": ""
-    },
-    {
-      "id": "E",
-      "slot": "s8",
-      "color": "Butter",
-      "lock": "none",
-      "sleepy": 0,
-      "twin": ""
-    },
-    {
-      "id": "F",
-      "slot": "s7",
+      "id": "B",
+      "slot": "s6",
       "color": "Mint",
       "lock": "none",
       "sleepy": 0,
-      "twin": ""
+      "twin": "A"
     },
     {
-      "id": "G",
+      "id": "C",
       "slot": "s3",
       "color": "Lavender",
       "lock": "none",
@@ -136,60 +104,92 @@
       "twin": ""
     },
     {
-      "id": "H",
-      "slot": "s9",
+      "id": "D",
+      "slot": "s0",
+      "color": "Butter",
+      "lock": "none",
+      "sleepy": 0,
+      "twin": ""
+    },
+    {
+      "id": "E",
+      "slot": "s4",
+      "color": "Lavender",
+      "lock": "none",
+      "sleepy": 0,
+      "twin": ""
+    },
+    {
+      "id": "F",
+      "slot": "s7",
       "color": "Pink",
+      "lock": "none",
+      "sleepy": 0,
+      "twin": ""
+    },
+    {
+      "id": "G",
+      "slot": "s5",
+      "color": "Pink",
+      "lock": "none",
+      "sleepy": 0,
+      "twin": ""
+    },
+    {
+      "id": "H",
+      "slot": "s8",
+      "color": "Butter",
       "lock": "none",
       "sleepy": 0,
       "twin": ""
     }
   ],
   "wires": [
-    "C-E",
-    "G-H",
-    "A-E",
-    "B-C",
-    "B-F",
     "A-D",
-    "B-E",
+    "A-B",
     "B-G",
+    "B-F",
     "A-C",
-    "E-G",
-    "E-H",
+    "B-H",
     "D-E",
-    "D-H",
-    "F-G"
+    "C-G",
+    "A-G",
+    "C-H",
+    "B-D",
+    "D-F",
+    "A-E",
+    "G-H"
   ],
   "obstacles": [],
   "solution": [
     {
-      "yarn": "C",
+      "yarn": "G",
+      "slot": "s9"
+    },
+    {
+      "yarn": "D",
+      "slot": "s5"
+    },
+    {
+      "yarn": "E",
+      "slot": "s0"
+    },
+    {
+      "yarn": "D",
+      "slot": "s4"
+    },
+    {
+      "yarn": "A",
       "slot": "s1"
     },
     {
       "yarn": "G",
       "slot": "s6"
-    },
-    {
-      "yarn": "E",
-      "slot": "s3"
-    },
-    {
-      "yarn": "G",
-      "slot": "s8"
-    },
-    {
-      "yarn": "F",
-      "slot": "s6"
-    },
-    {
-      "yarn": "H",
-      "slot": "s7"
     }
   ],
   "meta": {
     "optimal": 6,
-    "startCrossings": 17,
+    "startCrossings": 5,
     "difficulty": 9.8,
     "solutions": 1,
     "firstMoves": 3,
