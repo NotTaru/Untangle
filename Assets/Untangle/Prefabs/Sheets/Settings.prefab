@@ -29,8 +29,8 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 1176032322094521703}
   - {fileID: 5324591300145263457}
+  - {fileID: 8958737446242632056}
   - {fileID: 3987834504241831131}
   m_Father: {fileID: 1381463461878856704}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -504,7 +504,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 091d5340dbf9091459295ad0b3404ee5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Untangle.Game.PillButton
---- !u!1001 &2689955421157655094
+--- !u!1001 &5284247537839447593
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -514,7 +514,11 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 954814681554896921, guid: 287e87df4bc73f74296f9cfeb4fd61ac, type: 3}
       propertyPath: m_Name
-      value: "Toggle \xB7 Sound"
+      value: "Toggle \xB7 Music"
+      objectReference: {fileID: 0}
+    - target: {fileID: 2569846669196420407, guid: 287e87df4bc73f74296f9cfeb4fd61ac, type: 3}
+      propertyPath: m_text
+      value: Music
       objectReference: {fileID: 0}
     - target: {fileID: 3820951472014581585, guid: 287e87df4bc73f74296f9cfeb4fd61ac, type: 3}
       propertyPath: m_Pivot.x
@@ -542,7 +546,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3820951472014581585, guid: 287e87df4bc73f74296f9cfeb4fd61ac, type: 3}
       propertyPath: m_SizeDelta.x
-      value: 106
+      value: 102
       objectReference: {fileID: 0}
     - target: {fileID: 3820951472014581585, guid: 287e87df4bc73f74296f9cfeb4fd61ac, type: 3}
       propertyPath: m_SizeDelta.y
@@ -596,15 +600,19 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 5807731232918676116, guid: 287e87df4bc73f74296f9cfeb4fd61ac, type: 3}
+      propertyPath: setting
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 287e87df4bc73f74296f9cfeb4fd61ac, type: 3}
---- !u!224 &1176032322094521703 stripped
+--- !u!224 &8958737446242632056 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 3820951472014581585, guid: 287e87df4bc73f74296f9cfeb4fd61ac, type: 3}
-  m_PrefabInstance: {fileID: 2689955421157655094}
+  m_PrefabInstance: {fileID: 5284247537839447593}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &6608911460832054266
 PrefabInstance:
@@ -751,11 +759,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 954814681554896921, guid: 287e87df4bc73f74296f9cfeb4fd61ac, type: 3}
       propertyPath: m_Name
-      value: "Toggle \xB7 Music"
-      objectReference: {fileID: 0}
-    - target: {fileID: 2569846669196420407, guid: 287e87df4bc73f74296f9cfeb4fd61ac, type: 3}
-      propertyPath: m_text
-      value: Music
+      value: "Toggle \xB7 Sound"
       objectReference: {fileID: 0}
     - target: {fileID: 3820951472014581585, guid: 287e87df4bc73f74296f9cfeb4fd61ac, type: 3}
       propertyPath: m_Pivot.x
@@ -783,7 +787,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3820951472014581585, guid: 287e87df4bc73f74296f9cfeb4fd61ac, type: 3}
       propertyPath: m_SizeDelta.x
-      value: 102
+      value: 106
       objectReference: {fileID: 0}
     - target: {fileID: 3820951472014581585, guid: 287e87df4bc73f74296f9cfeb4fd61ac, type: 3}
       propertyPath: m_SizeDelta.y
@@ -836,10 +840,6 @@ PrefabInstance:
     - target: {fileID: 3820951472014581585, guid: 287e87df4bc73f74296f9cfeb4fd61ac, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5807731232918676116, guid: 287e87df4bc73f74296f9cfeb4fd61ac, type: 3}
-      propertyPath: setting
-      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

@@ -421,6 +421,7 @@ GameObject:
   m_Component:
   - component: {fileID: 6144010864205853361}
   - component: {fileID: 2782851477688321165}
+  - component: {fileID: 6399450144827899958}
   m_Layer: 5
   m_Name: Ad Overlay
   m_TagString: Untagged
@@ -464,9 +465,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: debaeaed4bc651f45ab7d0c04ab3b44c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Untangle.Game.AdOverlay
-  group: {fileID: 0}
+  group: {fileID: 6399450144827899958}
   countdown: {fileID: 7644328593148564458}
   close: {fileID: 2514839331423554446}
+--- !u!225 &6399450144827899958
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5938763959977566864}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &8362009516083348371
 GameObject:
   m_ObjectHideFlags: 0

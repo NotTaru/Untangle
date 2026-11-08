@@ -175,7 +175,8 @@ namespace Untangle.EditorTools
             return s;
         }
 
-        static CanvasGroup Group(GameObject go) => go.GetComponent<CanvasGroup>() ?? go.AddComponent<CanvasGroup>();
+        // not "??": GetComponent returns a fake-null Unity object in the editor
+        static CanvasGroup Group(GameObject go) { var g = go.GetComponent<CanvasGroup>(); return g != null ? g : go.AddComponent<CanvasGroup>(); }
 
         // =========================================================================== widgets
 

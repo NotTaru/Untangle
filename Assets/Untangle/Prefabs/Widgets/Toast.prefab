@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 1089153971327566294}
   - component: {fileID: 34869951295548403}
   - component: {fileID: 5776356824879609615}
+  - component: {fileID: 3084937188289749987}
   m_Layer: 5
   m_Name: Toast
   m_TagString: Untagged
@@ -92,7 +93,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Untangle.Game.ToastView
   text: {fileID: 4304479164620029930}
   icon: {fileID: 5299172354787170250}
-  group: {fileID: 0}
+  group: {fileID: 3084937188289749987}
+--- !u!225 &3084937188289749987
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 491394052883212433}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &977425605667272148
 GameObject:
   m_ObjectHideFlags: 0
