@@ -103,6 +103,15 @@ namespace Untangle.EditorTools
             ti.filterMode = FilterMode.Bilinear;
             ti.textureCompression = TextureImporterCompression.Uncompressed;
             ti.wrapMode = TextureWrapMode.Clamp;
+            // Prefabs reference these sprites directly, so mesh type and 9-slice borders live in the import settings
+            var settings = new TextureImporterSettings();
+            ti.ReadTextureSettings(settings);
+            settings.spriteMeshType = SpriteMeshType.FullRect;
+            settings.spritePixelsPerUnit = 100;
+            settings.spriteAlignment = (int)SpriteAlignment.Center;
+            ti.SetTextureSettings(settings);
+            var file = System.IO.Path.GetFileNameWithoutExtension(assetPath);
+            ti.spriteBorder = file == "ui_round" ? new Vector4(42, 42, 42, 42) : Vector4.zero;
         }
     }
 }

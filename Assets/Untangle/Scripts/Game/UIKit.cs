@@ -32,28 +32,20 @@ namespace Untangle.Game
         public static readonly Color Deco = Hex("FFE6EC");
     }
 
-    /// Sprites exported from Figma (Assets/Untangle/Resources/Sprites). Built at runtime so import settings never matter.
+    /// Sprites exported from Figma (Assets/Untangle/Resources/Sprites), imported as Sprite assets by UntangleSpriteImporter
+    /// (ui_round carries its 9-slice border). Prefabs reference them directly; runtime code loads them by name.
     public static class Art
     {
         static readonly Dictionary<string, Sprite> cache = new Dictionary<string, Sprite>();
-        static readonly Dictionary<string, Vector4> borders = new Dictionary<string, Vector4>
-        {
-            { "ui_round", new Vector4(42, 42, 42, 42) },
-        };
 
-        // Play mode can start without a domain reload: drop sprites destroyed at the end of the last session
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => cache.Clear();
 
         public static Sprite Get(string name)
         {
-            if (cache.TryGetValue(name, out var s)) return s;
-            var tex = Resources.Load<Texture2D>("Sprites/" + name);
-            if (tex == null) { Debug.LogWarning("[Untangle] Missing sprite " + name); cache[name] = null; return null; }
-            tex.wrapMode = TextureWrapMode.Clamp;
-            borders.TryGetValue(name, out var border);
-            s = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, border);
-            s.name = name;
+            if (cache.TryGetValue(name, out var s) && s != null) return s;
+            s = Resources.Load<Sprite>("Sprites/" + name);
+            if (s == null) Debug.LogWarning("[Untangle] Missing sprite " + name);
             cache[name] = s;
             return s;
         }
