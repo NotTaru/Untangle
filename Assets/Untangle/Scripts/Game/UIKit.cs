@@ -89,8 +89,8 @@ namespace Untangle.Game
         }
     }
 
-    /// Small uGUI factory. Screens, sheets and widgets are prefabs now; this is used for runtime effects (markers, flying coins,
-    /// confetti, tooltips) and by the editor baker that produced the prefabs.
+    /// Small uGUI factory for what is still created at runtime: crossing markers, flying coins, confetti, sparkles, tooltips,
+    /// the hint overlay and "-N" / "+N" floaters. Everything else on screen is a hand-built prefab (Assets/Untangle/Prefabs).
     public static class UI
     {
         public static RectTransform Rect(Transform parent, string name)
@@ -109,35 +109,6 @@ namespace Untangle.Game
             return rt;
         }
 
-        /// Place using Figma frame coordinates (x, y = top-left of the element inside a 390-wide column, anchored to the top).
-        public static RectTransform Top(RectTransform rt, float x, float y, float w, float h)
-        {
-            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
-            rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.sizeDelta = new Vector2(w, h);
-            rt.anchoredPosition = new Vector2(x + w / 2f - 195f, -(y + h / 2f));
-            return rt;
-        }
-
-        /// Same, but anchored to the bottom of the column; y is still the Figma top coordinate in an 844-tall frame.
-        public static RectTransform Bottom(RectTransform rt, float x, float y, float w, float h, float frameH = 844f)
-        {
-            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0f);
-            rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.sizeDelta = new Vector2(w, h);
-            rt.anchoredPosition = new Vector2(x + w / 2f - 195f, frameH - (y + h / 2f));
-            return rt;
-        }
-
-        public static RectTransform Center(RectTransform rt, float x, float y, float w, float h)
-        {
-            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
-            rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.sizeDelta = new Vector2(w, h);
-            rt.anchoredPosition = new Vector2(x, y);
-            return rt;
-        }
-
         public static Image Img(Transform parent, string name, Sprite sprite, Color color, float w = 0, float h = 0, bool raycast = false)
         {
             var rt = Rect(parent, name);
@@ -150,6 +121,7 @@ namespace Untangle.Game
         public static Image Icon(Transform parent, string name, string sprite, float w, float h = 0) =>
             Img(parent, name, Art.Get(sprite), Color.white, w, h > 0 ? h : w);
 
+        /// Rounded rectangle from the 9-sliced ui_round sprite; radius in Figma px.
         public static Image Round(Transform parent, string name, Color color, float radius, bool raycast = false)
         {
             var img = Img(parent, name, Art.Get("ui_round"), color, 0, 0, raycast);
@@ -183,77 +155,13 @@ namespace Untangle.Game
             _ => TextAlignmentOptions.Center,
         };
 
-        public static TMP_Text Wrap(TMP_Text t, float width)
-        {
-            t.textWrappingMode = TextWrappingModes.Normal;
-            t.rectTransform.sizeDelta = new Vector2(width, t.rectTransform.sizeDelta.y);
-            t.lineSpacing = 5f;
-            return t;
-        }
-
         public static CanvasGroup Group(GameObject go) { var g = go.GetComponent<CanvasGroup>(); return g != null ? g : go.AddComponent<CanvasGroup>(); }
-
-        public static Button Button(Image target, Action onClick)
-        {
-            var b = target.gameObject.AddComponent<Button>();
-            b.transition = Selectable.Transition.None;
-            b.targetGraphic = target;
-            target.raycastTarget = true;
-            if (onClick != null) Bind(b, onClick);
-            target.gameObject.AddComponent<PressScale>();
-            return b;
-        }
 
         /// Runtime wiring for a button that lives in a prefab: tap sound, then the action.
         public static Button Bind(Button b, Action onClick)
         {
             b.onClick.AddListener(() => { Feedback.Tap(); onClick?.Invoke(); });
             return b;
-        }
-
-        public enum Style { Primary, Secondary, Mint, Ghost }
-
-        /// Pill button like the Figma "Button" component.
-        public static Button Pill(Transform parent, string label, Style style, Action onClick, float fontSize = 19, string name = "Button")
-        {
-            Color fill = style == Style.Primary ? Palette.Pink : style == Style.Mint ? Palette.Mint : Color.white;
-            Color shade = style == Style.Primary ? Palette.PinkDark : style == Style.Mint ? Palette.MintDark : Palette.Border;
-            Color text = style == Style.Secondary || style == Style.Ghost ? Palette.Text : Color.white;
-            var root = Round(parent, name, shade, 29, true);
-            var face = Round(root.transform, "Face", fill, 29);
-            Stretch(face.rectTransform, 0, 0, 0, 4);
-            var t = Txt(face.transform, label, fontSize, text, Fonts.Title, TextAnchor.MiddleCenter, "Label");
-            Stretch(t.rectTransform);
-            return Button(root, onClick);
-        }
-
-        public static Image Circle(Transform parent, string name, Color color, float size, bool raycast = false) =>
-            Img(parent, name, Art.Get("ui_circle"), color, size, size, raycast);
-
-        /// White round icon button (Pause, Back, Close...).
-        public static Button IconButton(Transform parent, string icon, Action onClick, float size = 48, string name = "IconButton")
-        {
-            var shadow = Circle(parent, name, Palette.Border, size, true);
-            var face = Circle(shadow.transform, "Face", Color.white, size);
-            face.rectTransform.anchoredPosition = new Vector2(0, 2);
-            face.rectTransform.sizeDelta = new Vector2(size, size - 3);
-            Icon(face.transform, "Icon", icon, size * 0.5f);
-            return Button(shadow, onClick);
-        }
-
-        public static void Deco(Transform parent)
-        {
-            void D(float x, float y, float s) { var c = Circle(parent, "Deco", Palette.Deco, s); Top(c.rectTransform, x, y, s, s); c.color = new Color(Palette.Deco.r, Palette.Deco.g, Palette.Deco.b, 0.8f); }
-            D(300, 90, 80); D(4, 274, 52); D(342, 602, 36); D(-10, 730, 60);
-        }
-
-        public static Image Scrim(Transform parent, Action onTap = null)
-        {
-            var s = Img(parent, "Scrim", Art.Get("ui_round"), Palette.Scrim, 0, 0, true);
-            s.type = Image.Type.Sliced; s.pixelsPerUnitMultiplier = 100;
-            Stretch(s.rectTransform, -400, -400, -400, -400);
-            if (onTap != null) { var b = s.gameObject.AddComponent<Button>(); b.transition = Selectable.Transition.None; b.onClick.AddListener(() => onTap()); }
-            return s;
         }
     }
 
