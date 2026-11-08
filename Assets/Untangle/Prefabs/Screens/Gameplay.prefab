@@ -1569,7 +1569,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 1}
   m_AnchorMax: {x: 0.5, y: 1}
-  m_AnchoredPosition: {x: -90.5, y: -35}
+  m_AnchoredPosition: {x: 72, y: -35}
   m_SizeDelta: {x: 41, y: 46}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &4663483895936447827
@@ -2372,9 +2372,9 @@ RectTransform:
   - {fileID: 1210175305381931938}
   - {fileID: 2186782140576056689}
   - {fileID: 4164268161646276194}
-  - {fileID: 4710662902886528453}
+  - {fileID: 2934726781575611589}
   - {fileID: 4273350850864501585}
-  - {fileID: 1464861385371878092}
+  - {fileID: 5851027415991215943}
   - {fileID: 4529460360302705283}
   - {fileID: 5071548225294273223}
   - {fileID: 7111344497798956611}
@@ -2415,13 +2415,13 @@ MonoBehaviour:
   levelNumber: {fileID: 8375045917530064586}
   hintText: {fileID: 3615118972546016445}
   coinPill: {fileID: 3219042117025295883}
-  diamondPill: {fileID: 1387642940092060139}
+  diamondPill: {fileID: 8837321825534779627}
   crossChip: {fileID: 8509354001256801203}
-  movesChip: {fileID: 6417218522821603886}
+  movesChip: {fileID: 2047369795752155045}
   boardHolder: {fileID: 4529460360302705283}
   board: {fileID: 4872262492623602849}
   undoBtn: {fileID: 999393141907596096}
-  hintBtn: {fileID: 214255410931929899}
+  hintBtn: {fileID: 4161797013071366431}
   eraserBtn: {fileID: 7025350183316920041}
   eraserBanner: {fileID: 2291298431782966263}
   eraserConfirm: {fileID: 2931004562454098851}
@@ -2824,7 +2824,7 @@ RectTransform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 2836468776643314984}
-  - {fileID: 214255410931929898}
+  - {fileID: 1387684570709913463}
   - {fileID: 5475437423427481729}
   m_Father: {fileID: 5982024408419010580}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -3430,12 +3430,12 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: b9ae611f2d3f8ac44bc7b05b17b97a37, type: 3}
---- !u!224 &214255410931929898 stripped
+--- !u!224 &1387684570709913463 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 1277680799570328670, guid: b9ae611f2d3f8ac44bc7b05b17b97a37, type: 3}
   m_PrefabInstance: {fileID: 214255410931929897}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &214255410931929899 stripped
+--- !u!114 &4161797013071366431 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 4267332705280793142, guid: b9ae611f2d3f8ac44bc7b05b17b97a37, type: 3}
   m_PrefabInstance: {fileID: 214255410931929897}
@@ -3520,7 +3520,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3623908013016476867, guid: 2daf6868458ea6844815b1de5e6e71cd, type: 3}
       propertyPath: m_AnchoredPosition.x
-      value: -147
+      value: 147
       objectReference: {fileID: 0}
     - target: {fileID: 3623908013016476867, guid: 2daf6868458ea6844815b1de5e6e71cd, type: 3}
       propertyPath: m_AnchoredPosition.y
@@ -3660,12 +3660,7 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 438b62a37b85b7b40b97f2af7ce508eb, type: 3}
---- !u!224 &1464861385371878092 stripped
-RectTransform:
-  m_CorrespondingSourceObject: {fileID: 9029142520331989730, guid: 438b62a37b85b7b40b97f2af7ce508eb, type: 3}
-  m_PrefabInstance: {fileID: 3206267337522615717}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &6417218522821603886 stripped
+--- !u!114 &2047369795752155045 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 3465314153127920128, guid: 438b62a37b85b7b40b97f2af7ce508eb, type: 3}
   m_PrefabInstance: {fileID: 3206267337522615717}
@@ -3676,6 +3671,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1181998cc92fa5247830801c2619185d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Untangle.Game.StatChip
+--- !u!224 &5851027415991215943 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 9029142520331989730, guid: 438b62a37b85b7b40b97f2af7ce508eb, type: 3}
+  m_PrefabInstance: {fileID: 3206267337522615717}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &3955869904358750582
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -3863,7 +3863,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7196329819345121956, guid: fe9a5a3a28c422847b4b9ac5f15400ea, type: 3}
       propertyPath: m_AnchoredPosition.x
-      value: 122
+      value: -28
       objectReference: {fileID: 0}
     - target: {fileID: 7196329819345121956, guid: fe9a5a3a28c422847b4b9ac5f15400ea, type: 3}
       propertyPath: m_AnchoredPosition.y
@@ -3886,7 +3886,12 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: fe9a5a3a28c422847b4b9ac5f15400ea, type: 3}
---- !u!114 &1387642940092060139 stripped
+--- !u!224 &2934726781575611589 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 7196329819345121956, guid: fe9a5a3a28c422847b4b9ac5f15400ea, type: 3}
+  m_PrefabInstance: {fileID: 5432539215768204897}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &8837321825534779627 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 3584927711827629706, guid: fe9a5a3a28c422847b4b9ac5f15400ea, type: 3}
   m_PrefabInstance: {fileID: 5432539215768204897}
@@ -3897,11 +3902,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 86211f746e300e84cb4912aa741ba5e3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Untangle.Game.CurrencyPill
---- !u!224 &4710662902886528453 stripped
-RectTransform:
-  m_CorrespondingSourceObject: {fileID: 7196329819345121956, guid: fe9a5a3a28c422847b4b9ac5f15400ea, type: 3}
-  m_PrefabInstance: {fileID: 5432539215768204897}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &6505329511771376863
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -4125,7 +4125,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5824206791115890252, guid: fdd83778d94bbd541ae809499750792c, type: 3}
       propertyPath: m_AnchoredPosition.x
-      value: 22
+      value: -128
       objectReference: {fileID: 0}
     - target: {fileID: 5824206791115890252, guid: fdd83778d94bbd541ae809499750792c, type: 3}
       propertyPath: m_AnchoredPosition.y

@@ -34,7 +34,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 1}
   m_AnchorMax: {x: 0.5, y: 1}
-  m_AnchoredPosition: {x: -31, y: -39.5}
+  m_AnchoredPosition: {x: -91, y: -39.5}
   m_SizeDelta: {x: 160, y: 27}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &5257195262831310501
@@ -1503,7 +1503,7 @@ RectTransform:
   - {fileID: 4857198773764736918}
   - {fileID: 4267953507418096180}
   - {fileID: 4037012155095239937}
-  - {fileID: 4324314463083013398}
+  - {fileID: 6500274527935882913}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -1536,7 +1536,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Untangle.Game.HowToPlayScreen
   back: {fileID: 3755868702401364805}
-  go: {fileID: 8543670705631773921}
+  go: {fileID: 1200111530160490326}
   demo: {fileID: 6192563636636689077}
   marker1: {fileID: 6160995176175468774}
   target: {fileID: 7421765496309134793}
@@ -2025,7 +2025,7 @@ RectTransform:
   - {fileID: 7555134000473798155}
   - {fileID: 8076287825705801409}
   - {fileID: 8822840103838641124}
-  - {fileID: 2803607522478179155}
+  - {fileID: 5845063144733135662}
   - {fileID: 414657228704372577}
   - {fileID: 8185648055529939933}
   - {fileID: 6433059388091706599}
@@ -2075,7 +2075,7 @@ MonoBehaviour:
   - view: {fileID: 5214051508678061852}
     a: B
     b: C
-  - view: {fileID: 2803607522478179156}
+  - view: {fileID: 2053911100686822227}
     a: C
     b: D
   - view: {fileID: 4029638516555109273}
@@ -3550,7 +3550,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3623908013016476867, guid: 2daf6868458ea6844815b1de5e6e71cd, type: 3}
       propertyPath: m_AnchoredPosition.x
-      value: -147
+      value: 147
       objectReference: {fileID: 0}
     - target: {fileID: 3623908013016476867, guid: 2daf6868458ea6844815b1de5e6e71cd, type: 3}
       propertyPath: m_AnchoredPosition.y
@@ -3726,12 +3726,7 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: ebbf1fd1fbb3b574984cab46a5c97360, type: 3}
---- !u!224 &2803607522478179155 stripped
-RectTransform:
-  m_CorrespondingSourceObject: {fileID: 8644025917693694076, guid: ebbf1fd1fbb3b574984cab46a5c97360, type: 3}
-  m_PrefabInstance: {fileID: 2803607522478179154}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &2803607522478179156 stripped
+--- !u!114 &2053911100686822227 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 4208789170569062401, guid: ebbf1fd1fbb3b574984cab46a5c97360, type: 3}
   m_PrefabInstance: {fileID: 2803607522478179154}
@@ -3742,6 +3737,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9acb60854a1922f4697e130b61af6f4f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Untangle.Game.WireView
+--- !u!224 &5845063144733135662 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 8644025917693694076, guid: ebbf1fd1fbb3b574984cab46a5c97360, type: 3}
+  m_PrefabInstance: {fileID: 2803607522478179154}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &4633427944273693265
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -3843,12 +3843,7 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 4b1b1207869a0294c80e1002b49b82b7, type: 3}
---- !u!224 &4324314463083013398 stripped
-RectTransform:
-  m_CorrespondingSourceObject: {fileID: 1907453752024902896, guid: 4b1b1207869a0294c80e1002b49b82b7, type: 3}
-  m_PrefabInstance: {fileID: 4633427944273693265}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &8543670705631773921 stripped
+--- !u!114 &1200111530160490326 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 5830641161581907207, guid: 4b1b1207869a0294c80e1002b49b82b7, type: 3}
   m_PrefabInstance: {fileID: 4633427944273693265}
@@ -3859,6 +3854,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 091d5340dbf9091459295ad0b3404ee5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Untangle.Game.PillButton
+--- !u!224 &6500274527935882913 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 1907453752024902896, guid: 4b1b1207869a0294c80e1002b49b82b7, type: 3}
+  m_PrefabInstance: {fileID: 4633427944273693265}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &8229368768986335005
 PrefabInstance:
   m_ObjectHideFlags: 0

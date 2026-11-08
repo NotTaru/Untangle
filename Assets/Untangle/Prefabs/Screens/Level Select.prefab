@@ -864,7 +864,7 @@ RectTransform:
   - {fileID: 1175160317588114545}
   - {fileID: 8740029134528613830}
   - {fileID: 4506762857399919468}
-  - {fileID: 974745717673529220}
+  - {fileID: 1173207026867758545}
   - {fileID: 6273974241536291670}
   - {fileID: 2099697359879115440}
   - {fileID: 998105283735812490}
@@ -1796,8 +1796,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 1}
   m_AnchorMax: {x: 0.5, y: 1}
-  m_AnchoredPosition: {x: -71, y: -39.5}
-  m_SizeDelta: {x: 80, y: 27}
+  m_AnchoredPosition: {x: 66, y: -39.5}
+  m_SizeDelta: {x: 90, y: 27}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &5096874390706808064
 CanvasRenderer:
@@ -1861,7 +1861,7 @@ MonoBehaviour:
   m_fontSizeMin: 18
   m_fontSizeMax: 72
   m_fontStyle: 0
-  m_HorizontalAlignment: 1
+  m_HorizontalAlignment: 4
   m_VerticalAlignment: 512
   m_textAlignment: 65535
   m_characterSpacing: 0
@@ -2203,7 +2203,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3623908013016476867, guid: 2daf6868458ea6844815b1de5e6e71cd, type: 3}
       propertyPath: m_AnchoredPosition.x
-      value: -147
+      value: 147
       objectReference: {fileID: 0}
     - target: {fileID: 3623908013016476867, guid: 2daf6868458ea6844815b1de5e6e71cd, type: 3}
       propertyPath: m_AnchoredPosition.y
@@ -2312,7 +2312,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5824206791115890252, guid: fdd83778d94bbd541ae809499750792c, type: 3}
       propertyPath: m_AnchoredPosition.x
-      value: 22
+      value: -128
       objectReference: {fileID: 0}
     - target: {fileID: 5824206791115890252, guid: fdd83778d94bbd541ae809499750792c, type: 3}
       propertyPath: m_AnchoredPosition.y
@@ -2418,7 +2418,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7196329819345121956, guid: fe9a5a3a28c422847b4b9ac5f15400ea, type: 3}
       propertyPath: m_AnchoredPosition.x
-      value: 122
+      value: -28
       objectReference: {fileID: 0}
     - target: {fileID: 7196329819345121956, guid: fe9a5a3a28c422847b4b9ac5f15400ea, type: 3}
       propertyPath: m_AnchoredPosition.y
@@ -2441,7 +2441,7 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: fe9a5a3a28c422847b4b9ac5f15400ea, type: 3}
---- !u!224 &974745717673529220 stripped
+--- !u!224 &1173207026867758545 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 7196329819345121956, guid: fe9a5a3a28c422847b4b9ac5f15400ea, type: 3}
   m_PrefabInstance: {fileID: 8328965803448473461}
