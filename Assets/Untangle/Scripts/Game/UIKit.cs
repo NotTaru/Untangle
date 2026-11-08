@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using DG.Tweening;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -53,23 +54,26 @@ namespace Untangle.Game
         public static Sprite Yarn(string state, string color) => Get(state == "Locked" ? "yarn_Locked_Grey" : $"yarn_{state}_{color}");
     }
 
+    /// TMP font assets made from the Figma fonts (Resources/Fonts/*.ttf). Fredoka falls back to Nunito ExtraBold, and all
+    /// three fall back to LiberationSans for symbols the Figma fonts lack (∞ in Fredoka, →, ●).
     public static class Fonts
     {
-        static Font title, body, bodyHeavy;
+        static TMP_FontAsset title, body, bodyHeavy;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() { title = body = bodyHeavy = null; }
-        public static Font Title => title ? title : (title = Load("Fonts/Fredoka-Bold"));
-        public static Font Body => body ? body : (body = Load("Fonts/Nunito-Bold"));
-        public static Font Heavy => bodyHeavy ? bodyHeavy : (bodyHeavy = Load("Fonts/Nunito-ExtraBold"));
-        static Font Load(string path)
+        public static TMP_FontAsset Title => title ? title : (title = Load("Fonts/Fredoka-Bold SDF"));
+        public static TMP_FontAsset Body => body ? body : (body = Load("Fonts/Nunito-Bold SDF"));
+        public static TMP_FontAsset Heavy => bodyHeavy ? bodyHeavy : (bodyHeavy = Load("Fonts/Nunito-ExtraBold SDF"));
+        static TMP_FontAsset Load(string path)
         {
-            var f = Resources.Load<Font>(path);
-            if (f == null) { Debug.LogWarning("[Untangle] Missing font " + path); f = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); }
+            var f = Resources.Load<TMP_FontAsset>(path);
+            if (f == null) { Debug.LogWarning("[Untangle] Missing font asset " + path); f = TMP_Settings.defaultFontAsset; }
             return f;
         }
     }
 
-    /// Small factory for building the uGUI hierarchy in code (positions follow the 390 x 844 Figma frames).
+    /// Small uGUI factory. Screens, sheets and widgets are prefabs now; this is used for runtime effects (markers, flying coins,
+    /// confetti, tooltips) and by the editor baker that produced the prefabs.
     public static class UI
     {
         public static RectTransform Rect(Transform parent, string name)
@@ -137,23 +141,36 @@ namespace Untangle.Game
             return img;
         }
 
-        public static Text Txt(Transform parent, string text, float size, Color color, Font font = null, TextAnchor align = TextAnchor.MiddleCenter, string name = "Text")
+        public static TextMeshProUGUI Txt(Transform parent, string text, float size, Color color, TMP_FontAsset font = null, TextAnchor align = TextAnchor.MiddleCenter, string name = "Text")
         {
             var rt = Rect(parent, name);
-            var t = rt.gameObject.AddComponent<Text>();
+            var t = rt.gameObject.AddComponent<TextMeshProUGUI>();
             t.font = font ? font : Fonts.Body;
-            t.text = text; t.fontSize = Mathf.RoundToInt(size); t.color = color; t.alignment = align;
-            t.horizontalOverflow = HorizontalWrapMode.Overflow; t.verticalOverflow = VerticalWrapMode.Overflow;
+            t.text = text; t.fontSize = size; t.color = color; t.alignment = Align(align);
+            t.textWrappingMode = TextWrappingModes.NoWrap; t.overflowMode = TextOverflowModes.Overflow;
             t.raycastTarget = false;
-            t.supportRichText = true;
+            t.richText = true;
             return t;
         }
 
-        public static Text Wrap(Text t, float width)
+        public static TextAlignmentOptions Align(TextAnchor a) => a switch
         {
-            t.horizontalOverflow = HorizontalWrapMode.Wrap;
+            TextAnchor.UpperLeft => TextAlignmentOptions.TopLeft,
+            TextAnchor.UpperCenter => TextAlignmentOptions.Top,
+            TextAnchor.UpperRight => TextAlignmentOptions.TopRight,
+            TextAnchor.MiddleLeft => TextAlignmentOptions.Left,
+            TextAnchor.MiddleRight => TextAlignmentOptions.Right,
+            TextAnchor.LowerLeft => TextAlignmentOptions.BottomLeft,
+            TextAnchor.LowerCenter => TextAlignmentOptions.Bottom,
+            TextAnchor.LowerRight => TextAlignmentOptions.BottomRight,
+            _ => TextAlignmentOptions.Center,
+        };
+
+        public static TMP_Text Wrap(TMP_Text t, float width)
+        {
+            t.textWrappingMode = TextWrappingModes.Normal;
             t.rectTransform.sizeDelta = new Vector2(width, t.rectTransform.sizeDelta.y);
-            t.lineSpacing = 1.05f;
+            t.lineSpacing = 5f;
             return t;
         }
 
@@ -165,8 +182,15 @@ namespace Untangle.Game
             b.transition = Selectable.Transition.None;
             b.targetGraphic = target;
             target.raycastTarget = true;
-            b.onClick.AddListener(() => { Feedback.Tap(); onClick?.Invoke(); });
+            if (onClick != null) Bind(b, onClick);
             target.gameObject.AddComponent<PressScale>();
+            return b;
+        }
+
+        /// Runtime wiring for a button that lives in a prefab: tap sound, then the action.
+        public static Button Bind(Button b, Action onClick)
+        {
+            b.onClick.AddListener(() => { Feedback.Tap(); onClick?.Invoke(); });
             return b;
         }
 
@@ -216,16 +240,6 @@ namespace Untangle.Game
         }
     }
 
-    /// Press feedback: scale to 0.92 and spring back.
-    public class PressScale : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
-    {
-        public float pressed = 0.92f;
-        Vector3 baseScale = Vector3.one;
-        void Awake() { baseScale = transform.localScale; }
-        public void OnPointerDown(PointerEventData e) { transform.DOKill(); transform.DOScale(baseScale * pressed, 0.08f).SetUpdate(true); }
-        public void OnPointerUp(PointerEventData e) { transform.DOKill(); transform.DOScale(baseScale, 0.25f).SetEase(Ease.OutBack).SetUpdate(true); }
-    }
-
     public static class Tw
     {
         public static Tween Anchor(RectTransform rt, Vector2 to, float d) => DOTween.To(() => rt.anchoredPosition, v => rt.anchoredPosition = v, to, d).SetTarget(rt);
@@ -233,7 +247,7 @@ namespace Untangle.Game
         public static Tween Fade(Graphic g, float to, float d) => DOTween.To(() => g.color.a, a => { var c = g.color; c.a = a; g.color = c; }, to, d).SetTarget(g);
         public static Tween Tint(Graphic g, Color to, float d) => DOTween.To(() => g.color, c => g.color = c, to, d).SetTarget(g);
         public static Tween Size(RectTransform rt, Vector2 to, float d) => DOTween.To(() => rt.sizeDelta, v => rt.sizeDelta = v, to, d).SetTarget(rt);
-        public static Tween Number(Text t, int from, int to, float d) =>
+        public static Tween Number(TMP_Text t, int from, int to, float d) =>
             DOTween.To(() => (float)from, v => t.text = Mathf.RoundToInt(v).ToString("#,0"), to, d).SetTarget(t);
 
         public static Sequence Shake(Transform t, float px = 4, int times = 3, float dur = 0.24f)

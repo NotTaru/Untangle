@@ -111,19 +111,13 @@ namespace Untangle.Game
             if (Showing || App.I == null) { onDone?.Invoke(); return; }
             Showing = true;
             Debug.Log($"[Untangle] Ad (placeholder) · {placement}");
-            var app = App.I;
-            var root = UI.Stretch(UI.Rect(app.Overlay, "Ad · " + placement));
-            root.SetAsLastSibling();
-            var bg = UI.Img(root, "Backdrop", Art.Get("ui_round"), new Color(0.1f, 0.08f, 0.08f, 0.96f), 0, 0, true);
-            bg.type = UnityEngine.UI.Image.Type.Sliced; bg.pixelsPerUnitMultiplier = 100;
-            UI.Stretch(bg.rectTransform, -400, -400, -400, -400);
-            var tag = UI.Txt(root, "AD", 14, Palette.Coin, Fonts.Heavy);
-            UI.Center(tag.rectTransform, 0, 60, 200, 20);
-            var title = UI.Txt(root, "Placeholder ad", 28, Color.white, Fonts.Title);
-            UI.Center(title.rectTransform, 0, 22, 300, 40);
-            var count = UI.Txt(root, "", 15, new Color(1, 1, 1, 0.7f), Fonts.Body);
-            UI.Center(count.rectTransform, 0, -20, 300, 24);
-            var g = UI.Group(root.gameObject); g.alpha = 0;
+            var ad = UnityEngine.Object.Instantiate(App.I.Prefabs.adOverlay, App.I.Overlay);
+            ad.name = "Ad · " + placement;
+            ad.transform.SetAsLastSibling();
+            var root = ad.gameObject;
+            var g = ad.group; g.alpha = 0;
+            ad.close.gameObject.SetActive(false);
+            ad.countdown.text = "";
             Tw.Fade(g, 1, 0.2f).SetUpdate(true);
 
             float left = PlaceholderSeconds;
@@ -132,7 +126,7 @@ namespace Untangle.Game
                 if (!Showing) return;
                 Tw.Fade(g, 0, 0.2f).SetUpdate(true).OnComplete(() =>
                 {
-                    if (root) UnityEngine.Object.Destroy(root.gameObject);
+                    if (root) UnityEngine.Object.Destroy(root);
                     Showing = false;
                     onDone?.Invoke();
                 });
@@ -140,10 +134,10 @@ namespace Untangle.Game
             void TickDown()
             {
                 if (!root) { Showing = false; return; }
-                if (left > 0) { count.text = $"Closes in {Mathf.CeilToInt(left)}"; left -= 1f; DG.Tweening.DOVirtual.DelayedCall(1f, TickDown, true); return; }
-                count.text = "";
-                var close = UI.IconButton(root, "icon_close", Finish, 44, "Close ad");
-                var rt = (RectTransform)close.transform; rt.anchorMin = rt.anchorMax = new Vector2(1, 1); rt.anchoredPosition = new Vector2(-46, -60);
+                if (left > 0) { ad.countdown.text = $"Closes in {Mathf.CeilToInt(left)}"; left -= 1f; DG.Tweening.DOVirtual.DelayedCall(1f, TickDown, true); return; }
+                ad.countdown.text = "";
+                ad.close.gameObject.SetActive(true);
+                UI.Bind(ad.close, Finish);
             }
             TickDown();
         }

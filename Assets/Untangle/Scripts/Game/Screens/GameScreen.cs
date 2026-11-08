@@ -1,130 +1,14 @@
 using System;
 using System.Collections.Generic;
 using DG.Tweening;
+using TMPro;
 using Untangle.Core;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace Untangle.Game
 {
-    /// Calls back when the RectTransform is resized (used to fit the board on short screens).
-    public class SizeWatcher : MonoBehaviour
-    {
-        public Action changed;
-        void OnRectTransformDimensionsChange() => changed?.Invoke();
-    }
-
-    public class StatChip
-    {
-        public enum Tone { Neutral, Danger, Success, Warning }
-        public RectTransform rt; Image bg; Text label, value; Tone tone = (Tone)(-1);
-
-        public static StatChip Create(Transform parent, string label, float x, float y)
-        {
-            var c = new StatChip();
-            var edge = UI.Round(parent, label, Palette.Border, 20);
-            c.rt = UI.Top(edge.rectTransform, x, y, 165, 73);
-            c.bg = UI.Round(c.rt, "Face", Color.white, 20); UI.Stretch(c.bg.rectTransform, 0, 0, 0, 3);
-            c.label = UI.Txt(c.bg.transform, label.ToUpperInvariant(), 11, Palette.TextSoft, Fonts.Heavy);
-            c.label.rectTransform.anchoredPosition = new Vector2(0, 17);
-            c.value = UI.Txt(c.bg.transform, "0", 30, Palette.Text, Fonts.Title);
-            c.value.rectTransform.anchoredPosition = new Vector2(0, -8);
-            return c;
-        }
-
-        Image barFill; RectTransform barRt; const float BarW = 120f;
-
-        /// Nov 4: progress toward 0 crossings, so the player can see they are getting closer (1 = solved).
-        public void SetProgress(float p, bool animate)
-        {
-            if (barFill == null)
-            {
-                var track = UI.Round(bg.transform, "Progress", Palette.Hex("F6E8E1"), 3);
-                var trt = track.rectTransform; trt.sizeDelta = new Vector2(BarW, 6); trt.anchoredPosition = new Vector2(0, -27);
-                barFill = UI.Round(track.transform, "Fill", Palette.WireSolved, 3);
-                barRt = barFill.rectTransform; barRt.anchorMin = barRt.anchorMax = barRt.pivot = new Vector2(0, 0.5f);
-                barRt.anchoredPosition = Vector2.zero; barRt.sizeDelta = new Vector2(0, 6);
-                value.rectTransform.anchoredPosition = new Vector2(0, -5);
-            }
-            p = Mathf.Clamp01(p);
-            var size = new Vector2(Mathf.Max(6f, BarW * p), 6);
-            barRt.DOKill();
-            barFill.enabled = p > 0.001f;
-            if (animate) barRt.DOSizeDelta(size, 0.35f).SetEase(Ease.OutCubic); else barRt.sizeDelta = size;
-        }
-
-        /// "-2" in green when a move removed crossings, "+1" in red when it added some. Floats up and fades.
-        public void Delta(int d)
-        {
-            if (d == 0) return;
-            var t = UI.Txt(rt, d < 0 ? "-" + (-d) : "+" + d, 22, d < 0 ? Palette.WireSolved : Palette.WireRed, Fonts.Title);
-            var trt = t.rectTransform; trt.anchoredPosition = new Vector2(52, -2);
-            trt.localScale = Vector3.one * 0.6f;
-            DOTween.Sequence().Append(trt.DOScale(1f, 0.15f).SetEase(Ease.OutBack))
-                .Join(Tw.Anchor(trt, new Vector2(52, 16), 0.7f).SetEase(Ease.OutCubic))
-                .Insert(0.45f, Tw.Fade(t, 0f, 0.35f))
-                .OnComplete(() => { if (t) UnityEngine.Object.Destroy(t.gameObject); });
-        }
-
-        public void Set(string v, Tone t, bool bounce)
-        {
-            bool changed = value.text != v;
-            value.text = v;
-            if (t != tone)
-            {
-                tone = t;
-                Color fg = t == Tone.Danger ? Palette.WireRed : t == Tone.Success ? Palette.WireSolved : t == Tone.Warning ? Palette.Amber : Palette.Text;
-                Color back = t == Tone.Danger ? Palette.Hex("FFF0F2") : t == Tone.Success ? Palette.Hex("EAFBF1") : t == Tone.Warning ? Palette.Hex("FFF6E5") : Color.white;
-                Tw.Tint(value, fg, 0.15f); Tw.Tint(bg, back, 0.15f);
-            }
-            if (bounce && changed) Tw.Pop(value.rectTransform, 1.1f, 0.3f);
-        }
-    }
-
-    public class ToolButton
-    {
-        public RectTransform rt; Image circle, icon, badge; Text price, label; Image badgeIcon;
-        public bool diamond; public int cost;
-        public enum State { Default, Active, Unaffordable, Disabled }
-        public State state;
-
-        public static ToolButton Create(Transform parent, string name, string iconName, bool diamond, int cost, float x, Action onClick)
-        {
-            var t = new ToolButton { diamond = diamond, cost = cost };
-            t.rt = UI.Rect(parent, "Tool · " + name);
-            t.rt.anchorMin = t.rt.anchorMax = new Vector2(0, 1); t.rt.pivot = new Vector2(0.5f, 1);
-            t.rt.sizeDelta = new Vector2(64, 91); t.rt.anchoredPosition = new Vector2(x + 32, 0);
-            var shadow = UI.Circle(t.rt, "Shadow", Palette.Border, 64, true);
-            shadow.rectTransform.anchorMin = shadow.rectTransform.anchorMax = new Vector2(0.5f, 1); shadow.rectTransform.anchoredPosition = new Vector2(0, -34);
-            t.circle = UI.Circle(shadow.transform, "Face", Color.white, 64);
-            t.circle.rectTransform.anchoredPosition = new Vector2(0, 2); t.circle.rectTransform.sizeDelta = new Vector2(64, 61);
-            t.icon = UI.Icon(t.circle.transform, "Icon", iconName, 28);
-            t.badge = UI.Round(t.rt, "Price", diamond ? Palette.Diamond : Palette.Coin, 10);
-            var brt = t.badge.rectTransform; brt.anchorMin = brt.anchorMax = new Vector2(0.5f, 1); brt.sizeDelta = new Vector2(48, 20); brt.anchoredPosition = new Vector2(0, -64);
-            t.badgeIcon = UI.Icon(brt, "Icon", diamond ? "icon_diamond" : "icon_coin", 13); t.badgeIcon.rectTransform.anchoredPosition = new Vector2(-12, 0);
-            t.price = UI.Txt(brt, cost.ToString(), 12, Palette.Text, Fonts.Title); t.price.rectTransform.anchoredPosition = new Vector2(7, 0);
-            t.label = UI.Txt(t.rt, name, 12, Palette.TextSoft, Fonts.Heavy); t.label.rectTransform.anchorMin = t.label.rectTransform.anchorMax = new Vector2(0.5f, 1);
-            t.label.rectTransform.anchoredPosition = new Vector2(0, -84);
-            UI.Button(shadow, onClick);
-            return t;
-        }
-
-        public void Set(State s)
-        {
-            state = s;
-            circle.color = s == State.Active ? Palette.Hex("FFE3E8") : Color.white;
-            icon.color = new Color(1, 1, 1, s == State.Unaffordable || s == State.Disabled ? 0.4f : 1f);
-            bool poor = s == State.Unaffordable;
-            badge.color = poor ? Palette.Hex("E6DCD5") : s == State.Active ? Palette.WireRed : (diamond ? Palette.Diamond : Palette.Coin);
-            badgeIcon.sprite = Art.Get(poor ? "icon_lock" : diamond ? "icon_diamond" : "icon_coin");
-            price.color = s == State.Active ? Color.white : Palette.Text;
-            label.color = new Color(Palette.TextSoft.r, Palette.TextSoft.g, Palette.TextSoft.b, poor || s == State.Disabled ? 0.5f : 1f);
-            UI.Group(rt.gameObject).alpha = s == State.Disabled ? 0.5f : 1f;
-        }
-
-        public void Shake() { Tw.Shake(rt, 6, 3, 0.3f); Feedback.Haptic("error"); }
-    }
-
+    /// 04 · Gameplay. HUD, board frame, toolbar and eraser bars live in Prefabs/Screens/Gameplay.prefab.
     public class GameScreen : ScreenBase, IBoardHost
     {
         // ---- model
@@ -141,15 +25,17 @@ namespace Untangle.Game
         class Snapshot { public BoardState state; public int movesLeft, movesUsed; public int yarn, partner; }
         readonly List<Snapshot> history = new List<Snapshot>();
 
-        // ---- view
-        BoardView board;
-        RectTransform boardHolder;
-        Text levelNumber, hintText;
-        StatChip crossChip, movesChip;
-        CurrencyPill coinPill, diamondPill;
-        ToolButton undoBtn, hintBtn, eraserBtn;
-        RectTransform eraserBanner, eraserConfirm;
-        Text confirmSub;
+        // ---- view (prefab references)
+        [SerializeField] Button pause;
+        [SerializeField] TMP_Text levelNumber, hintText;
+        [SerializeField] CurrencyPill coinPill, diamondPill;
+        [SerializeField] StatChip crossChip, movesChip;
+        [SerializeField] RectTransform boardHolder;
+        [SerializeField] BoardView board;
+        [SerializeField] ToolButton undoBtn, hintBtn, eraserBtn;
+        [SerializeField] RectTransform eraserBanner, eraserConfirm;
+        [SerializeField] Button bannerCancel, confirmCancel, confirmErase;
+        [SerializeField] TMP_Text confirmSub, confirmCost;
         const string DefaultHint = "Hold a yarn ball: green circles show where it can go.";
         string hintOverride;
 
@@ -168,43 +54,25 @@ namespace Untangle.Game
         public Board Model => model;
         public BoardState State => state;
 
-        public override void Init(App a, RectTransform r)
+        public override void Init(App a)
         {
-            base.Init(a, r);
-            UI.Deco(root);
-            var pause = UI.IconButton(root, "icon_pause", OpenPause, 48, "Pause");
-            UI.Top((RectTransform)pause.transform, 24, 16, 48, 48);
-            var lt = UI.Txt(root, "LEVEL", 11, Palette.TextSoft, Fonts.Heavy, TextAnchor.MiddleLeft);
-            UI.Top(lt.rectTransform, 84, 12, 60, 15);
-            levelNumber = UI.Txt(root, "12", 26, Palette.Text, Fonts.Title, TextAnchor.MiddleLeft);
-            UI.Top(levelNumber.rectTransform, 84, 27, 80, 31);
-            coinPill = CurrencyPill.Create(root, false, 174, 22);
-            diamondPill = CurrencyPill.Create(root, true, 268, 22);
-
-            crossChip = StatChip.Create(root, "Crossings", 24, 80);
-            movesChip = StatChip.Create(root, "Moves left", 201, 80);
-
-            boardHolder = UI.Rect(root, "BoardHolder");
-            boardHolder.anchorMin = new Vector2(0, 0); boardHolder.anchorMax = new Vector2(1, 1);
-            boardHolder.offsetMin = new Vector2(0, 210); boardHolder.offsetMax = new Vector2(0, -158);
-            board = BoardView.Create(boardHolder, this);
-            var brt = (RectTransform)board.transform;
-            brt.anchorMin = brt.anchorMax = new Vector2(0.5f, 1); brt.pivot = new Vector2(0.5f, 1); brt.anchoredPosition = Vector2.zero;
-            boardHolder.gameObject.AddComponent<SizeWatcher>().changed = FitBoard;
-
-            hintText = UI.Txt(root, DefaultHint, 14, Palette.TextSoft, Fonts.Body);
-            UI.Bottom(hintText.rectTransform, 24, 622, 342, 19, 810);
-            UI.Wrap(hintText, 342);
-
-            var toolbar = UI.Rect(root, "Toolbar");
-            UI.Bottom(toolbar, 55, 680, 280, 91, 810);
-            undoBtn = ToolButton.Create(toolbar, "Undo", "icon_undo", false, Economy.UndoCost, 0, () => Undo(false));
-            hintBtn = ToolButton.Create(toolbar, "Hint", "icon_hint", false, Economy.HintCost, 108, () => Hint(false));
-            eraserBtn = ToolButton.Create(toolbar, "Eraser", "icon_eraser", true, Economy.EraserCost, 216, ToggleEraser);
-
-            BuildEraserBars();
+            base.Init(a);
+            UI.Bind(pause, OpenPause);
+            board.host = this;
+            boardHolder.GetComponent<SizeWatcher>().changed = FitBoard;
+            undoBtn.Init(Economy.UndoCost, () => Undo(false));
+            hintBtn.Init(Economy.HintCost, () => Hint(false));
+            eraserBtn.Init(Economy.EraserCost, ToggleEraser);
+            UI.Bind(bannerCancel, () => SetEraser(false));
+            UI.Bind(confirmCancel, () => SetEraser(false));
+            UI.Bind(confirmErase, ConfirmErase);
+            confirmCost.text = Economy.EraserCost.ToString();
+            eraserBanner.gameObject.SetActive(false);
+            eraserConfirm.gameObject.SetActive(false);
             Save.Changed += RefreshTools;
         }
+
+        void OnDestroy() => Save.Changed -= RefreshTools;
 
         void FitBoard()
         {
@@ -213,40 +81,6 @@ namespace Untangle.Game
             float s = Mathf.Clamp(avail / BoardView.H, 0.6f, 1f);
             board.transform.localScale = Vector3.one * s;
             ((RectTransform)board.transform).anchoredPosition = new Vector2(0, -Mathf.Max(0, (avail - BoardView.H * s) * 0.15f));
-        }
-
-        void BuildEraserBars()
-        {
-            // banner: "Tap a yarn ball to erase it"  [Cancel]
-            var banner = UI.Round(root, "Eraser banner", Palette.Hex("FFF0F2"), 18, true);
-            eraserBanner = UI.Bottom(banner.rectTransform, 24, 612, 342, 54, 810);
-            var bi = UI.Icon(eraserBanner, "Icon", "icon_eraser", 24); bi.rectTransform.anchorMin = bi.rectTransform.anchorMax = new Vector2(0, 0.5f); bi.rectTransform.anchoredPosition = new Vector2(26, 0);
-            var bt = UI.Txt(eraserBanner, "Tap a yarn ball to erase it", 15, Palette.Text, Fonts.Heavy, TextAnchor.MiddleLeft);
-            bt.rectTransform.anchorMin = bt.rectTransform.anchorMax = new Vector2(0, 0.5f); bt.rectTransform.pivot = new Vector2(0, 0.5f); bt.rectTransform.anchoredPosition = new Vector2(48, 0); bt.rectTransform.sizeDelta = new Vector2(210, 30);
-            SmallButton(eraserBanner, "Cancel", false, -49, 70, () => SetEraser(false));
-            eraserBanner.gameObject.SetActive(false);
-
-            var confirm = UI.Round(root, "Eraser confirm bar", Color.white, 18, true);
-            eraserConfirm = UI.Bottom(confirm.rectTransform, 24, 612, 342, 55, 810);
-            var c1 = UI.Txt(eraserConfirm, "Erase this yarn?", 15, Palette.Text, Fonts.Heavy, TextAnchor.UpperLeft);
-            c1.rectTransform.anchorMin = c1.rectTransform.anchorMax = new Vector2(0, 0.5f); c1.rectTransform.pivot = new Vector2(0, 0.5f); c1.rectTransform.anchoredPosition = new Vector2(14, 8); c1.rectTransform.sizeDelta = new Vector2(130, 20);
-            confirmSub = UI.Txt(eraserConfirm, "2 wires go too", 12, Palette.TextSoft, Fonts.Body, TextAnchor.UpperLeft);
-            confirmSub.rectTransform.anchorMin = confirmSub.rectTransform.anchorMax = new Vector2(0, 0.5f); confirmSub.rectTransform.pivot = new Vector2(0, 0.5f); confirmSub.rectTransform.anchoredPosition = new Vector2(14, -10); confirmSub.rectTransform.sizeDelta = new Vector2(130, 18);
-            SmallButton(eraserConfirm, "Cancel", false, -150, 70, () => SetEraser(false));
-            var erase = SmallButton(eraserConfirm, "Erase", true, -66, 111, ConfirmErase);
-            var et = erase.GetComponentInChildren<Text>(); et.alignment = TextAnchor.MiddleLeft; et.rectTransform.offsetMin = new Vector2(14, 0);
-            var gem = UI.Icon(erase.transform, "Gem", "icon_diamond", 16); gem.rectTransform.anchorMin = gem.rectTransform.anchorMax = new Vector2(1, 0.5f); gem.rectTransform.anchoredPosition = new Vector2(-38, 0);
-            var cost = UI.Txt(erase.transform, Economy.EraserCost.ToString(), 13, Color.white, Fonts.Title); cost.rectTransform.anchorMin = cost.rectTransform.anchorMax = new Vector2(1, 0.5f); cost.rectTransform.anchoredPosition = new Vector2(-20, 0);
-            eraserConfirm.gameObject.SetActive(false);
-        }
-
-        static Image SmallButton(RectTransform parent, string label, bool primary, float x, float w, Action onClick)
-        {
-            var b = UI.Round(parent, "Button · " + label, primary ? Palette.WireRed : Palette.Cream, 17, true);
-            var rt = b.rectTransform; rt.anchorMin = rt.anchorMax = new Vector2(1, 0.5f); rt.sizeDelta = new Vector2(w, 34); rt.anchoredPosition = new Vector2(x, 0);
-            var t = UI.Txt(rt, label, 14, primary ? Color.white : Palette.Text, Fonts.Heavy); UI.Stretch(t.rectTransform);
-            UI.Button(b, onClick);
-            return b;
         }
 
         // ================================================================= level lifecycle
@@ -569,38 +403,21 @@ namespace Untangle.Game
         void ShowWin(bool reward)
         {
             int id = data.id;
-            var h = app.Sheet(443, s =>
+            var s = app.OpenSheet(app.Prefabs.win);
+            Confetti(s.confettiRoot);
+            s.mochi.DOLocalRotate(new Vector3(0, 0, 5), 0.5f).From(new Vector3(0, 0, -5)).SetLoops(-1, LoopType.Yoyo).SetEase(Ease.InOutSine);
+            s.subtitle.text = $"Level {id} complete · Mochi is purring";
+            s.reward.SetActive(reward);
+            if (reward)
             {
-                Confetti(s.root);
-                var mochi = UI.Icon(s.panel, "Mochi · Happy", "mochi_happy", 144, 132);
-                mochi.rectTransform.anchorMin = mochi.rectTransform.anchorMax = new Vector2(0.5f, 1); mochi.rectTransform.anchoredPosition = new Vector2(0, 0);
-                mochi.rectTransform.DOLocalRotate(new Vector3(0, 0, 5), 0.5f).From(new Vector3(0, 0, -5)).SetLoops(-1, LoopType.Yoyo).SetEase(Ease.InOutSine);
-                SheetKit.At(UI.Txt(s.panel, "Untangled!", 38, Palette.Pink, Fonts.Title).rectTransform, s, 64, 300, 46);
-                SheetKit.At(UI.Txt(s.panel, $"Level {id} complete · Mochi is purring", 14, Palette.TextSoft, Fonts.Body).rectTransform, s, 122, 300, 20);
-                if (reward)
-                {
-                    var row = UI.Round(s.panel, "Reward", Palette.Hex("FFF6DE"), 18);
-                    SheetKit.At(row.rectTransform, s, 154, 175, 58);
-                    var ci = UI.Icon(row.transform, "Icon/Coin", "icon_coin", 32); ci.rectTransform.anchoredPosition = new Vector2(-53, 0);
-                    var amt = UI.Txt(row.transform, "+" + Economy.FirstWinCoins, 28, Palette.Text, Fonts.Title); amt.rectTransform.anchoredPosition = new Vector2(-3, 0);
-                    var lab = UI.Txt(row.transform, "coins", 14, Palette.TextSoft, Fonts.Heavy); lab.rectTransform.anchoredPosition = new Vector2(50, 0);
-                    DOVirtual.DelayedCall(0.7f, () => FlyCoins(ci.rectTransform));
-                }
-                Stat(s, "MOVES USED", moveLimit >= 0 ? $"{movesUsed} / {moveLimit}" : movesUsed.ToString(), -55);
-                Stat(s, "HINTS USED", hintsUsed.ToString(), 55);
-                SheetKit.Button(s, "Next level", UI.Style.Primary, 287, () => NextLevel(id), 294);
-                SheetKit.Button(s, "Replay", UI.Style.Secondary, 357, () => { app.CloseAllSheets(false); Load(id); }, 294);
-            }, false, false, 342);
-            h.panel.anchoredPosition = new Vector2(0, -60);
-            h.onDismiss = () => { };   // Back/Escape can't close the win sheet: it would leave the player stuck on a finished board
-        }
-
-        void Stat(App.SheetHandle s, string label, string value, float x)
-        {
-            var box = UI.Round(s.panel, "Stat", Palette.Cream, 14);
-            var rt = box.rectTransform; rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1); rt.sizeDelta = new Vector2(104, 51); rt.anchoredPosition = new Vector2(x, -(224 + 25));
-            var l = UI.Txt(rt, label, 10, Palette.TextSoft, Fonts.Heavy, TextAnchor.MiddleLeft); l.rectTransform.anchoredPosition = new Vector2(0, 10); l.rectTransform.sizeDelta = new Vector2(80, 14);
-            var v = UI.Txt(rt, value, 16, Palette.Text, Fonts.Title, TextAnchor.MiddleLeft); v.rectTransform.anchoredPosition = new Vector2(0, -8); v.rectTransform.sizeDelta = new Vector2(80, 20);
+                s.rewardAmount.text = "+" + Economy.FirstWinCoins;
+                DOVirtual.DelayedCall(0.7f, () => FlyCoins(s.rewardCoin));
+            }
+            s.movesValue.text = moveLimit >= 0 ? $"{movesUsed} / {moveLimit}" : movesUsed.ToString();
+            s.hintsValue.text = hintsUsed.ToString();
+            s.next.Bind(() => NextLevel(id));
+            s.replay.Bind(() => { app.CloseAllSheets(false); Load(id); });
+            s.Sheet.onDismiss = () => { };   // Back/Escape can't close the win sheet: it would leave the player stuck on a finished board
         }
 
         void FlyCoins(RectTransform from)
@@ -648,22 +465,18 @@ namespace Untangle.Game
             if (finished) return;
             Feedback.Play("lose"); Feedback.Haptic("error");
             Tw.Shake(movesChip.rt, 5, 3, 0.3f);
-            // 07 / A4 · Out of Moves: 361 tall (80 top, 44 bottom, 12 gap). Mochi and X are sheet-relative so they follow the shorter sheet.
-            var sheet = app.Sheet(361, s =>
-            {
-                SheetKit.Mochi(s, "sad").rectTransform.DOLocalRotate(new Vector3(0, 0, -6), 0.6f).SetEase(Ease.OutCubic);
-                SheetKit.Close(s, 20);
-                SheetKit.Title(s, "Out of moves!", 80, 32);
-                SheetKit.Line(s, $"<color=#FF5A6E>●</color>  {eval.crossings} crossing{(eval.crossings == 1 ? "" : "s")} still tangled", 133, 15, Palette.Text);
-                var undo = SheetKit.Button(s, "Undo last move", UI.Style.Mint, 189, () => UndoFromLose(s));
-                SheetKit.CostChip(undo, Economy.UndoCost);
-                SheetKit.Button(s, "Retry level", UI.Style.Primary, 259, () => RetryFromLose(s));
-            });
+            var s = app.OpenSheet(app.Prefabs.outOfMoves);
+            s.mochi.DOLocalRotate(new Vector3(0, 0, -6), 0.6f).SetEase(Ease.OutCubic);
+            s.line.text = $"<color=#FF5A6E>●</color>  {eval.crossings} crossing{(eval.crossings == 1 ? "" : "s")} still tangled";
+            s.undoCost.text = Economy.UndoCost.ToString();
+            var sheet = s.Sheet;
+            s.undo.Bind(() => UndoFromLose(sheet));
+            s.retry.Bind(() => RetryFromLose(sheet));
             // X, tap outside and Back can't just close the sheet (that left the player on a board with 0 moves): they retry.
             sheet.onDismiss = () => RetryFromLose(sheet);
         }
 
-        void UndoFromLose(App.SheetHandle s)
+        void UndoFromLose(SheetView s)
         {
             if (s.Closing) return;   // second tap while the sheet is already closing
             if (history.Count == 0) { app.Toast("Nothing to undo · try Retry"); return; }
@@ -674,7 +487,7 @@ namespace Untangle.Game
         }
 
         /// Retry level, X, tap outside or Back on Out of moves.
-        void RetryFromLose(App.SheetHandle s)
+        void RetryFromLose(SheetView s)
         {
             if (s.Closing) return;   // double tap on Retry / X / outside: only the first one counts
             s.onDismiss = null; s.Close();
@@ -697,18 +510,12 @@ namespace Untangle.Game
             // busy covers the half-second between the last move and Out of moves, so Pause can't open underneath it
             if (finished || busy || app.SheetOpen || OutOfMoves || AdService.Showing) return;
             board.Deselect();
-            app.Sheet(483, s =>
-            {
-                SheetKit.Mochi(s, "neutral");
-                SheetKit.Close(s, 20);
-                SheetKit.Title(s, "Paused", 80, 32);
-                SheetKit.Line(s, moveLimit >= 0 ? $"Level {data.id} · {movesLeft} moves left" : $"Level {data.id} · no move limit", 133, 15, Palette.TextSoft);
-                SheetKit.SettingsRow(s, 189);
-                SheetKit.Button(s, "Resume", UI.Style.Primary, 241, s.Close);
-                // Restart from Pause follows the same 2:15 ad rule as Out of moves. busy blocks the board during the sheet's exit.
-                SheetKit.Button(s, "Restart level", UI.Style.Secondary, 311, () => { if (s.Closing) return; s.Close(); busy = true; DOVirtual.DelayedCall(0.3f, () => RestartWithAdCheck("restart_from_pause")); });
-                SheetKit.Button(s, "Level select", UI.Style.Secondary, 381, () => { app.Show(app.LevelSelect, Transition.PushRight); });
-            });
+            var s = app.OpenSheet(app.Prefabs.pause);
+            s.line.text = moveLimit >= 0 ? $"Level {data.id} · {movesLeft} moves left" : $"Level {data.id} · no move limit";
+            // Restart from Pause follows the same 2:15 ad rule as Out of moves. busy blocks the board during the sheet's exit.
+            var sheet = s.Sheet;
+            s.restart.Bind(() => { if (sheet.Closing) return; sheet.Close(); busy = true; DOVirtual.DelayedCall(0.3f, () => RestartWithAdCheck("restart_from_pause")); });
+            s.levelSelect.Bind(() => app.Show(app.LevelSelect, Transition.PushRight));
         }
     }
 }

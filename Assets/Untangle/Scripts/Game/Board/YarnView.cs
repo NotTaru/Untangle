@@ -1,5 +1,6 @@
 using System.Collections;
 using DG.Tweening;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -13,41 +14,29 @@ namespace Untangle.Game
         public int index;
         public string color;
         public BoardView board;
-        public RectTransform Rt { get; private set; }
+        public RectTransform Rt => (RectTransform)transform;
         public Face face = (Face)(-1);
         public Vector2 home;
 
-        RectTransform visual;   // scaled/animated child so the hit area stays put
+        [SerializeField] RectTransform visual;   // scaled/animated child so the hit area stays put
         public const float Size = 40f;
-        Image body, ring, shadow, eraserRing, warnRing;
-        RectTransform sleepyBadge; Text sleepyText;
-        Image twinBadge;
+        [SerializeField] Image body, ring, shadow, eraserRing, warnRing;
+        [SerializeField] RectTransform sleepyBadge;
+        [SerializeField] TMP_Text sleepyText;
+        [SerializeField] Image twinBadge;
+        [SerializeField] Vector2 sleepyHome = new Vector2(0, 27);
         Coroutine pout;
         bool dragging, lifted;
         Tween wobble;
 
-        public static YarnView Create(BoardView board, Transform parent, int index, string color, Vector2 pos)
+        /// Called right after Instantiate (Prefabs/Board/Yarn). Nov 4: drawn at 40px, the 52px hit area stays so it is easy to grab.
+        public YarnView Setup(BoardView board, int index, string color, Vector2 pos)
         {
-            var rt = UI.Rect(parent, "Yarn " + index);
-            rt.anchorMin = rt.anchorMax = new Vector2(0, 1);
-            rt.sizeDelta = new Vector2(52, 52);
-            rt.anchoredPosition = pos;
-            var hit = rt.gameObject.AddComponent<Image>();
-            hit.sprite = Art.Get("ui_circle"); hit.color = new Color(1, 1, 1, 0f); hit.raycastTarget = true;
-            var v = rt.gameObject.AddComponent<YarnView>();
-            v.Rt = rt; v.index = index; v.color = color; v.board = board; v.home = pos;
-            // Nov 4: drawn at 40px (was 48); the 52px hit area stays so it is still easy to grab
-            float d = Size;
-            v.visual = UI.Rect(rt, "Visual"); v.visual.sizeDelta = new Vector2(d, d);
-            v.shadow = UI.Img(v.visual, "Shadow", Art.Get("ui_circle"), new Color(0.89f, 0.35f, 0.5f, 0.0f), d + 2, d + 2);
-            v.shadow.rectTransform.anchoredPosition = new Vector2(0, -5);
-            v.ring = UI.Img(v.visual, "Ring", Art.Get("ui_ring"), new Color(1, 1, 1, 0), d + 6, d + 6);
-            v.body = UI.Img(v.visual, "Body", Art.Get("yarn_Default_" + color), Color.white, d, d);
-            v.eraserRing = UI.Icon(rt, "EraserRing", "eraser_target", d + 14);
-            v.eraserRing.enabled = false;
-            v.warnRing = UI.Img(rt, "BlockRing", Art.Get("ui_ring"), new Color(Palette.WireRed.r, Palette.WireRed.g, Palette.WireRed.b, 0), d + 12, d + 12);
-            v.warnRing.raycastTarget = false;
-            return v;
+            this.board = board; this.index = index; this.color = color; home = pos;
+            name = "Yarn " + index;
+            Rt.anchoredPosition = pos;
+            body.sprite = Art.Get("yarn_Default_" + color);
+            return this;
         }
 
         // ---------- look ----------
@@ -109,7 +98,7 @@ namespace Untangle.Game
         {
             if (left <= 0)
             {
-                if (sleepyBadge != null && sleepyBadge.gameObject.activeSelf)
+                if (sleepyBadge.gameObject.activeSelf)
                 {
                     var b = sleepyBadge;
                     DOTween.Sequence().Append(Tw.Anchor(b, b.anchoredPosition + new Vector2(0, 8), 0.15f)).Join(b.DOScale(1.2f, 0.15f))
@@ -117,26 +106,14 @@ namespace Untangle.Game
                 }
                 return;
             }
-            if (sleepyBadge == null)
-            {
-                var border = UI.Round(Rt, "SleepyBadge", Palette.WireNormal, 10);
-                sleepyBadge = border.rectTransform; sleepyBadge.sizeDelta = new Vector2(32, 21);
-                sleepyBadge.anchoredPosition = new Vector2(0, 27);
-                var fill = UI.Round(sleepyBadge, "Fill", Color.white, 9); UI.Stretch(fill.rectTransform, 2, 2, 2, 2);
-                sleepyText = UI.Txt(sleepyBadge, "", 12, Palette.Text, Fonts.Title); UI.Stretch(sleepyText.rectTransform);
-            }
+            if (!sleepyBadge.gameObject.activeSelf) sleepyBadge.anchoredPosition = sleepyHome;
             sleepyBadge.gameObject.SetActive(true); sleepyBadge.localScale = Vector3.one;
             sleepyText.text = "z" + left;
         }
 
         public void SetTwinBadge(bool on)
         {
-            if (on && twinBadge == null)
-            {
-                twinBadge = UI.Icon(Rt, "TwinBadge", "twin_badge", 20);
-                twinBadge.rectTransform.anchoredPosition = new Vector2(15, -15);
-            }
-            if (twinBadge != null) twinBadge.gameObject.SetActive(on);
+            twinBadge.gameObject.SetActive(on);
         }
 
         public void SetEraserTarget(bool on, bool selected = false)
