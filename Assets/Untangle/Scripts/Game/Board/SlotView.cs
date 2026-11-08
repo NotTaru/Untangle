@@ -54,8 +54,9 @@ namespace Untangle.Game
             }
             if (l == Look.Target)
             {
-                transform.localScale = Vector3.one * 1.1f;
-                pulse = transform.DOScale(1.22f, 0.3f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo).SetTarget(this);
+                // Motion Spec 2 · Drag & preview: target pulses 1 -> 1.12, 600ms loop, ease-in-out
+                transform.localScale = Vector3.one;
+                pulse = transform.DOScale(1.12f, 0.3f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo).SetTarget(this);
             }
             else if (l == Look.Invalid) transform.localScale = Vector3.one * 1.1f;
         }

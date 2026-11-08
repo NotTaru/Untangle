@@ -7,9 +7,10 @@ namespace Untangle.Game
     /// One ball in the Level Select grid.
     public class LevelTile : MonoBehaviour
     {
-        public Image bg;
+        public Image shadow, border, bg;
         public TMP_Text num;
         public Image icon;
+        public GameObject paw;
         public Button button;
         public RectTransform rt => (RectTransform)transform;
     }

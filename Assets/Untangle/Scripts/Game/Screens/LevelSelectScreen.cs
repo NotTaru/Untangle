@@ -35,7 +35,7 @@ namespace Untangle.Game
                 var t = Instantiate(tilePrefab, grid);
                 t.name = "Level " + id;
                 t.rt.anchoredPosition = new Vector2(((id - 1) % 5) * tileStep + 27, -(((id - 1) / 5) * tileStep + 27));
-                t.num.text = id.ToString();
+                t.num.text = id.ToString("00");
                 UI.Bind(t.button, () => TapTile(id));
                 tiles[id] = t;
             }
@@ -55,15 +55,15 @@ namespace Untangle.Game
             var t = tiles[id];
             var rt = t.rt;
             rt.DOKill(); rt.localScale = Vector3.one; rt.localRotation = Quaternion.identity;
-            t.bg.color = s == TileState.Done ? Palette.Mint : s == TileState.Current ? Palette.Pink : s == TileState.Locked ? Palette.Hex("EDE3DC") : Palette.Hex("F4ECE6");
-            t.num.color = s == TileState.Done || s == TileState.Current ? Color.white : Palette.Hex("BFAFA3");
-            t.num.enabled = s != TileState.Locked && s != TileState.Done;
-            t.icon.enabled = s == TileState.Locked || s == TileState.Done;
-            t.icon.sprite = Art.Get(s == TileState.Done ? "icon_check" : "icon_lock");
-            t.icon.color = s == TileState.Done ? Color.white : Palette.Hex("A3877C");
-            t.icon.rectTransform.sizeDelta = s == TileState.Done ? new Vector2(24, 24) : new Vector2(20, 20);
-            if (s == TileState.Missing) t.num.color = new Color(0.75f, 0.69f, 0.64f, 0.6f);
-            if (s == TileState.Current) rt.DOScale(1.06f, 0.7f).SetLoops(-1, LoopType.Yoyo).SetEase(Ease.InOutSine);
+            bool done = s == TileState.Done, current = s == TileState.Current;
+            t.bg.color = done ? Palette.Mint : current ? Palette.Pink : Palette.Locked;
+            t.border.color = current ? Color.white : t.bg.color;
+            t.shadow.color = done ? Palette.MintShadow : current ? Palette.PinkShadow : Palette.LockedShadow;
+            t.num.enabled = s != TileState.Locked;
+            t.num.color = s == TileState.Missing ? new Color(0.75f, 0.69f, 0.64f, 0.8f) : Color.white;
+            t.icon.enabled = s == TileState.Locked;
+            t.paw.SetActive(current && id == Levels.Current);   // with unlock-all on, only the next level to play gets the paw
+            if (current) rt.DOScale(1.06f, 0.7f).SetLoops(-1, LoopType.Yoyo).SetEase(Ease.InOutSine);
         }
 
         void PaintAll() { foreach (var id in tiles.Keys) Paint(id, StateOf(id)); }

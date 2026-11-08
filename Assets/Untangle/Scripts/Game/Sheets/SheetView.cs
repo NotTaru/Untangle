@@ -17,6 +17,13 @@ namespace Untangle.Game
         [SerializeField] bool bottom = true;
         [SerializeField] bool closeOnScrim = true;
 
+        [Header("Enter motion (Figma A7 · Pause · Sheet in)")]
+        [Tooltip("Content rows that rise 14px and fade in one after another once the panel is up.")]
+        [SerializeField] RectTransform[] reveal = new RectTransform[0];
+        [SerializeField] float scrimDelay = 0.12f, scrimDuration = 0.3f;
+        [SerializeField] float panelDelay = 0.15f, panelDuration = 0.55f, panelOvershoot = 0.5f;
+        [SerializeField] float revealStart = 0.4f, revealStep = 0.06f, revealRise = 14f, revealDuration = 0.35f, revealFade = 0.25f;
+
         public RectTransform root => (RectTransform)transform;
         public RectTransform Panel => panel;
         public Image Scrim => scrim;
@@ -50,12 +57,13 @@ namespace Untangle.Game
         {
             float a = scrim.color.a;
             scrim.color = new Color(scrim.color.r, scrim.color.g, scrim.color.b, 0);
-            Tw.Fade(scrim, a, 0.25f);
+            Tw.Fade(scrim, a, scrimDuration).SetDelay(scrimDelay).SetEase(Ease.OutCubic);
             if (bottom)
             {
+                // panel springs up from below the screen (~1% overshoot)
                 var to = panel.anchoredPosition;
                 panel.anchoredPosition = to + new Vector2(0, -(panel.sizeDelta.y + 60));
-                Tw.Anchor(panel, to, 0.35f).SetEase(Ease.OutBack, 0.9f);
+                Tw.Anchor(panel, to, panelDuration).SetDelay(panelDelay).SetEase(Ease.OutBack, panelOvershoot);
             }
             else
             {
@@ -63,6 +71,24 @@ namespace Untangle.Game
                 var g = UI.Group(panel.gameObject); g.alpha = 0;
                 panel.DOScale(1f, 0.32f).SetEase(Ease.OutBack); Tw.Fade(g, 1, 0.2f);
             }
+            for (int i = 0; i < reveal.Length; i++)
+            {
+                var item = reveal[i];
+                if (item == null || !item.gameObject.activeSelf) continue;
+                var g = UI.Group(item.gameObject); g.alpha = 0;
+                var rest = item.anchoredPosition;
+                item.anchoredPosition = rest + new Vector2(0, -revealRise);
+                float d = revealStart + i * revealStep;
+                Tw.Anchor(item, rest, revealDuration).SetDelay(d).SetEase(Ease.OutCubic);
+                Tw.Fade(g, 1, revealFade).SetDelay(d).SetEase(Ease.OutCubic);
+            }
+        }
+
+        /// Sheets can be destroyed mid-animation (instant close, screen change): stop every tween that targets them.
+        void OnDestroy()
+        {
+            if (!Application.isPlaying) return;
+            foreach (var c in GetComponentsInChildren<Component>(true)) if (c != null) DOTween.Kill(c);
         }
 
         internal void PlayExit(Action done)

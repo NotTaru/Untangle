@@ -9,12 +9,12 @@ namespace Untangle.Game
     public class StatChip : MonoBehaviour
     {
         public enum Tone { Neutral, Danger, Success, Warning }
-        [SerializeField] Image bg;
+        [SerializeField] Image bg, border;
         [SerializeField] TMP_Text label, value;
         [SerializeField] RectTransform barTrack;
         [SerializeField] Image barFill;
         Tone tone = (Tone)(-1);
-        const float BarW = 120f;
+        float BarW => barTrack != null ? barTrack.sizeDelta.x : 0f;
 
         public RectTransform rt => (RectTransform)transform;
 
@@ -50,9 +50,12 @@ namespace Untangle.Game
             if (t != tone)
             {
                 tone = t;
-                Color fg = t == Tone.Danger ? Palette.WireRed : t == Tone.Success ? Palette.WireSolved : t == Tone.Warning ? Palette.Amber : Palette.Text;
-                Color back = t == Tone.Danger ? Palette.Hex("FFF0F2") : t == Tone.Success ? Palette.Hex("EAFBF1") : t == Tone.Warning ? Palette.Hex("FFF6E5") : Color.white;
+                // Figma Stat Chip tones: Danger / Success / Warning / Neutral
+                Color fg = t == Tone.Danger ? Palette.WireRed : t == Tone.Success ? Palette.WireSolved : t == Tone.Warning ? Palette.WarningFg : Palette.Text;
+                Color back = t == Tone.Danger ? Palette.DangerBg : t == Tone.Success ? Palette.SuccessBg : t == Tone.Warning ? Palette.WarningBg : Color.white;
                 Tw.Tint(value, fg, 0.15f); Tw.Tint(bg, back, 0.15f);
+                if (border != null) Tw.Tint(border, t == Tone.Warning ? Palette.WarningLine : Palette.Border, 0.15f);
+                Tw.Tint(label, t == Tone.Warning ? Palette.WarningFg : Palette.TextSoft, 0.15f);
             }
             if (bounce && changed) Tw.Pop(value.rectTransform, 1.1f, 0.3f);
         }

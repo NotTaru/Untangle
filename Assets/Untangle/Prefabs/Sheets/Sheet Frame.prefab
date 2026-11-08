@@ -95,7 +95,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.35, g: 0.24, b: 0.21, a: 0.45}
+  m_Color: {r: 0.35, g: 0.24, b: 0.21, a: 0.4}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -213,6 +213,17 @@ MonoBehaviour:
   closeButton: {fileID: 9205472258466670556}
   bottom: 1
   closeOnScrim: 1
+  reveal: []
+  scrimDelay: 0.12
+  scrimDuration: 0.3
+  panelDelay: 0.15
+  panelDuration: 0.55
+  panelOvershoot: 0.5
+  revealStart: 0.4
+  revealStep: 0.06
+  revealRise: 14
+  revealDuration: 0.35
+  revealFade: 0.25
 --- !u!1 &7697255576792570914
 GameObject:
   m_ObjectHideFlags: 0
@@ -288,7 +299,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 1.25
+  m_PixelsPerUnitMultiplier: 1
 --- !u!1001 &7900510648464960895
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -331,11 +342,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3623908013016476867, guid: 2daf6868458ea6844815b1de5e6e71cd, type: 3}
       propertyPath: m_SizeDelta.x
-      value: 44
+      value: 48
       objectReference: {fileID: 0}
     - target: {fileID: 3623908013016476867, guid: 2daf6868458ea6844815b1de5e6e71cd, type: 3}
       propertyPath: m_SizeDelta.y
-      value: 44
+      value: 48
       objectReference: {fileID: 0}
     - target: {fileID: 3623908013016476867, guid: 2daf6868458ea6844815b1de5e6e71cd, type: 3}
       propertyPath: m_LocalPosition.x
@@ -367,11 +378,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3623908013016476867, guid: 2daf6868458ea6844815b1de5e6e71cd, type: 3}
       propertyPath: m_AnchoredPosition.x
-      value: -46
+      value: -48
       objectReference: {fileID: 0}
     - target: {fileID: 3623908013016476867, guid: 2daf6868458ea6844815b1de5e6e71cd, type: 3}
       propertyPath: m_AnchoredPosition.y
-      value: -42
+      value: -44
       objectReference: {fileID: 0}
     - target: {fileID: 3623908013016476867, guid: 2daf6868458ea6844815b1de5e6e71cd, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
@@ -384,22 +395,6 @@ PrefabInstance:
     - target: {fileID: 3623908013016476867, guid: 2daf6868458ea6844815b1de5e6e71cd, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5229412365771834752, guid: 2daf6868458ea6844815b1de5e6e71cd, type: 3}
-      propertyPath: m_SizeDelta.x
-      value: 44
-      objectReference: {fileID: 0}
-    - target: {fileID: 5229412365771834752, guid: 2daf6868458ea6844815b1de5e6e71cd, type: 3}
-      propertyPath: m_SizeDelta.y
-      value: 41
-      objectReference: {fileID: 0}
-    - target: {fileID: 6060154890446244658, guid: 2daf6868458ea6844815b1de5e6e71cd, type: 3}
-      propertyPath: m_SizeDelta.x
-      value: 22
-      objectReference: {fileID: 0}
-    - target: {fileID: 6060154890446244658, guid: 2daf6868458ea6844815b1de5e6e71cd, type: 3}
-      propertyPath: m_SizeDelta.y
-      value: 22
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

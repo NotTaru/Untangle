@@ -655,14 +655,6 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 5229412365771834752, guid: 2daf6868458ea6844815b1de5e6e71cd, type: 3}
-      propertyPath: m_SizeDelta.x
-      value: 44
-      objectReference: {fileID: 0}
-    - target: {fileID: 5229412365771834752, guid: 2daf6868458ea6844815b1de5e6e71cd, type: 3}
-      propertyPath: m_SizeDelta.y
-      value: 41
-      objectReference: {fileID: 0}
     - target: {fileID: 6060154890446244658, guid: 2daf6868458ea6844815b1de5e6e71cd, type: 3}
       propertyPath: m_SizeDelta.x
       value: 22

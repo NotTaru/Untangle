@@ -467,7 +467,7 @@ namespace Untangle.Game
             Tw.Shake(movesChip.rt, 5, 3, 0.3f);
             var s = app.OpenSheet(app.Prefabs.outOfMoves);
             s.mochi.DOLocalRotate(new Vector3(0, 0, -6), 0.6f).SetEase(Ease.OutCubic);
-            s.line.text = $"<color=#FF5A6E>●</color>  {eval.crossings} crossing{(eval.crossings == 1 ? "" : "s")} still tangled";
+            s.line.text = $"{eval.crossings} crossing{(eval.crossings == 1 ? "" : "s")} still tangled";
             s.undoCost.text = Economy.UndoCost.ToString();
             var sheet = s.Sheet;
             s.undo.Bind(() => UndoFromLose(sheet));

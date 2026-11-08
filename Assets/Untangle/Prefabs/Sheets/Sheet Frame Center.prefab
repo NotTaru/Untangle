@@ -57,6 +57,17 @@ MonoBehaviour:
   closeButton: {fileID: 0}
   bottom: 0
   closeOnScrim: 0
+  reveal: []
+  scrimDelay: 0.12
+  scrimDuration: 0.3
+  panelDelay: 0.15
+  panelDuration: 0.55
+  panelOvershoot: 0.5
+  revealStart: 0.4
+  revealStep: 0.06
+  revealRise: 14
+  revealDuration: 0.35
+  revealFade: 0.25
 --- !u!1 &1141707128950851832
 GameObject:
   m_ObjectHideFlags: 0
@@ -227,7 +238,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.35, g: 0.24, b: 0.21, a: 0.45}
+  m_Color: {r: 0.35, g: 0.24, b: 0.21, a: 0.4}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1

@@ -143,7 +143,27 @@ namespace Untangle.EditorTools
 
         static RectTransform TopLeft(RectTransform rt, Vector2 p) { rt.anchorMin = rt.anchorMax = new Vector2(0, 1); rt.anchoredPosition = new Vector2(p.x, -p.y); return rt; }
 
-        static PillButton Pill(Prefabs p, Transform parent, string label, UI.Style style, float fontSize = 19, string name = null)
+        /// Figma card: optional solid drop shadow (offset down), optional 2px border, fill. Children: Shadow, Border, Fill.
+        struct CardParts { public RectTransform root; public Image shadow, border, fill; }
+        static CardParts Card(Transform parent, string name, Vector2 size, float radius, Color fill, Color? border = null, float borderW = 2f, Color? shadow = null, float shadowY = 0f, bool raycast = false)
+        {
+            var root = parent != null ? UI.Rect(parent, name) : NewRoot(name);
+            root.sizeDelta = size;
+            var c = new CardParts { root = root };
+            if (shadow.HasValue) { c.shadow = UI.Round(root, "Shadow", shadow.Value, radius); UI.Stretch(c.shadow.rectTransform, 0, shadowY, 0, -shadowY); }
+            if (border.HasValue)
+            {
+                c.border = UI.Round(root, "Border", border.Value, radius); UI.Stretch(c.border.rectTransform);
+                c.fill = UI.Round(root, "Fill", fill, Mathf.Max(1f, radius - borderW)); UI.Stretch(c.fill.rectTransform, borderW, borderW, borderW, borderW);
+            }
+            else { c.fill = UI.Round(root, "Fill", fill, radius); UI.Stretch(c.fill.rectTransform); }
+            c.fill.raycastTarget = raycast;
+            return c;
+        }
+
+        static TMP_Text Spaced(TMP_Text t, float em100) { t.characterSpacing = em100; return t; }
+
+        static PillButton Pill(Prefabs p, Transform parent, string label, UI.Style style, float fontSize = 20, string name = null)
         {
             var src = style == UI.Style.Primary ? p.primary : style == UI.Style.Mint ? p.mint : p.secondary;
             var b = Inst(src, parent);
@@ -158,9 +178,7 @@ namespace Untangle.EditorTools
             var rt = InstGo(p.iconButton, parent);
             rt.name = name;
             rt.sizeDelta = new Vector2(size, size);
-            var face = (RectTransform)rt.Find("Face");
-            face.sizeDelta = new Vector2(size, size - 3);
-            var ic = face.Find("Icon").GetComponent<Image>();
+            var ic = rt.Find("Icon").GetComponent<Image>();
             ic.sprite = Art.Get(icon);
             ic.rectTransform.sizeDelta = new Vector2(size * 0.5f, size * 0.5f);
             return rt.GetComponent<Button>();
@@ -182,149 +200,146 @@ namespace Untangle.EditorTools
 
         static void BakeWidgets(Prefabs p)
         {
-            // ---- pill buttons: Primary is the base, Secondary and Mint are variants
+            // ---- Figma "Button": 58 tall pill, 5px solid bottom shadow, label Fredoka 20. Primary is the base; Secondary, Mint are variants.
             {
-                var t = NewRoot("tmp");
-                var b = UI.Pill(t, "Button", UI.Style.Primary, null, 19, "Button");
-                var rt = (RectTransform)b.transform; rt.SetParent(null, false); Object.DestroyImmediate(t.gameObject);
-                rt.sizeDelta = new Vector2(342, 58);
-                var face = (RectTransform)rt.Find("Face");
-                var pb = rt.gameObject.AddComponent<PillButton>();
-                Set(pb, "button", b, "face", face, "label", face.Find("Label").GetComponent<TMP_Text>());
-                p.primary = Save<PillButton>(rt, Widgets + "/Button Primary.prefab");
+                var c = Card(null, "Button", new Vector2(342, 58), 29, Palette.Pink, Palette.Pink, 2, Palette.PinkShadow, 5, true);
+                var label = UI.Txt(c.fill.transform, "Button", 20, Color.white, Fonts.Title, TextAnchor.MiddleCenter, "Label");
+                UI.Stretch(label.rectTransform);
+                var b = c.root.gameObject.AddComponent<Button>(); b.transition = Selectable.Transition.None; b.targetGraphic = c.fill;
+                var sink = c.root.gameObject.AddComponent<PressSink>(); sink.faces = new[] { c.border.rectTransform, c.fill.rectTransform };
+                var pb = c.root.gameObject.AddComponent<PillButton>();
+                Set(pb, "button", b, "face", c.fill.rectTransform, "label", label);
+                p.primary = Save<PillButton>(c.root, Widgets + "/Button Primary.prefab");
             }
-            PillButton Variant(string name, Color fill, Color shade, Color text)
+            PillButton Variant(string name, Color fill, Color border, Color shadow, Color text)
             {
                 var b = (PillButton)PrefabUtility.InstantiatePrefab(p.primary);
-                b.GetComponent<Image>().color = shade;
+                b.transform.Find("Shadow").GetComponent<Image>().color = shadow;
+                b.transform.Find("Border").GetComponent<Image>().color = border;
                 b.Face.GetComponent<Image>().color = fill;
                 b.Label.color = text;
                 return Save<PillButton>((RectTransform)b.transform, Widgets + $"/Button {name}.prefab");
             }
-            p.secondary = Variant("Secondary", Color.white, Palette.Border, Palette.Text);
-            p.mint = Variant("Mint", Palette.Mint, Palette.MintDark, Color.white);
+            p.secondary = Variant("Secondary", Color.white, Palette.Border, Palette.Shadow, Palette.Text);
+            p.mint = Variant("Mint", Palette.Mint, Palette.Mint, Palette.MintShadow, Color.white);
 
-            // ---- round icon button (Pause, Back, Settings, Close)
+            // ---- Figma "Icon Button": 48 rounded square (r16), 2px border, 4px shadow, 24px icon
             {
-                var t = NewRoot("tmp");
-                var b = UI.IconButton(t, "icon_pause", null, 48, "Icon Button");
-                var rt = (RectTransform)b.transform; rt.SetParent(null, false); Object.DestroyImmediate(t.gameObject);
-                p.iconButton = SaveGo(rt, Widgets + "/Icon Button.prefab");
+                var c = Card(null, "Icon Button", new Vector2(48, 48), 16, Color.white, Palette.Border, 2, Palette.Shadow, 4, true);
+                UI.Icon(c.root, "Icon", "icon_pause", 24);
+                var b = c.root.gameObject.AddComponent<Button>(); b.transition = Selectable.Transition.None; b.targetGraphic = c.fill;
+                c.root.gameObject.AddComponent<PressScale>().pressed = 0.88f;   // A7: header button presses to 0.88
+                p.iconButton = SaveGo(c.root, Widgets + "/Icon Button.prefab");
             }
 
-            // ---- currency pills
+            // ---- Figma "Coin Pill" / "Diamond Pill": white, 2px border, r20, icon 26, Fredoka 17, round add button 26
             CurrencyPill PillAsset(bool diamond)
             {
                 float w = diamond ? 98 : 86;
-                var t = NewRoot("tmp");
-                var bg = UI.Round(t, diamond ? "Diamond Pill" : "Coin Pill", Color.white, 20, true);
-                var rt = bg.rectTransform; rt.SetParent(null, false); Object.DestroyImmediate(t.gameObject);
-                rt.sizeDelta = new Vector2(w, 40);
-                var border = UI.Round(rt, "Edge", Palette.Border, 20); UI.Stretch(border.rectTransform, 0, 0, 0, -2); border.transform.SetAsFirstSibling();
-                var icon = UI.Icon(rt, "Icon", diamond ? "icon_diamond" : "icon_coin", 22);
+                var c = Card(null, diamond ? "Diamond Pill" : "Coin Pill", new Vector2(w, 40), 20, Color.white, Palette.Border, 2, null, 0, true);
+                var icon = UI.Icon(c.root, "Icon", diamond ? "icon_diamond" : "icon_coin", 26);
                 icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = new Vector2(0, 0.5f);
-                icon.rectTransform.anchoredPosition = new Vector2(20, 0);
-                var label = UI.Txt(rt, "1,250", 16, Palette.Text, Fonts.Title, TextAnchor.MiddleLeft, "Value");
+                icon.rectTransform.anchoredPosition = new Vector2(21, 0);
+                var label = UI.Txt(c.root, "1,250", 17, Palette.Text, Fonts.Title, TextAnchor.MiddleLeft, "Value");
                 label.rectTransform.anchorMin = new Vector2(0, 0); label.rectTransform.anchorMax = new Vector2(1, 1);
-                label.rectTransform.offsetMin = new Vector2(36, 0); label.rectTransform.offsetMax = new Vector2(diamond ? -30 : -8, 0);
+                label.rectTransform.offsetMin = new Vector2(40, 0); label.rectTransform.offsetMax = new Vector2(diamond ? -36 : -6, 0);
                 Button plus = null;
                 if (diamond)
                 {
-                    var pl = UI.Circle(rt, "Plus", Palette.Pink, 24, true);
+                    var pl = UI.Circle(c.root, "Add", Palette.Diamond, 26, true);
                     pl.rectTransform.anchorMin = pl.rectTransform.anchorMax = new Vector2(1, 0.5f);
-                    pl.rectTransform.anchoredPosition = new Vector2(-18, 0);
+                    pl.rectTransform.anchoredPosition = new Vector2(-21, 0);
                     var pi = UI.Icon(pl.transform, "Icon", "icon_plus", 16); pi.color = Color.white;
                     plus = UI.Button(pl, null);
                 }
-                var c = rt.gameObject.AddComponent<CurrencyPill>();
-                c.diamond = diamond;
-                Set(c, "label", label, "icon", icon.rectTransform, "plus", plus);
-                return Save<CurrencyPill>(rt, Widgets + (diamond ? "/Diamond Pill.prefab" : "/Coin Pill.prefab"));
+                var cp = c.root.gameObject.AddComponent<CurrencyPill>();
+                cp.diamond = diamond;
+                Set(cp, "label", label, "icon", icon.rectTransform, "plus", plus);
+                return Save<CurrencyPill>(c.root, Widgets + (diamond ? "/Diamond Pill.prefab" : "/Coin Pill.prefab"));
             }
             p.coinPill = PillAsset(false);
             p.diamondPill = PillAsset(true);
 
-            // ---- stat chip (+ variant with the crossings progress bar)
+            // ---- Figma "Stat Chip": 165 x 73, r18, 2px border, label 11 (tracking 0.08em) over a Fredoka 28 value, left-aligned
             {
-                var t = NewRoot("tmp");
-                var edge = UI.Round(t, "Stat Chip", Palette.Border, 20);
-                var rt = edge.rectTransform; rt.SetParent(null, false); Object.DestroyImmediate(t.gameObject);
-                rt.sizeDelta = new Vector2(165, 73);
-                var bg = UI.Round(rt, "Face", Color.white, 20); UI.Stretch(bg.rectTransform, 0, 0, 0, 3);
-                var label = UI.Txt(bg.transform, "LABEL", 11, Palette.TextSoft, Fonts.Heavy, TextAnchor.MiddleCenter, "Label");
-                label.rectTransform.anchoredPosition = new Vector2(0, 17);
-                var value = UI.Txt(bg.transform, "0", 30, Palette.Text, Fonts.Title, TextAnchor.MiddleCenter, "Value");
-                value.rectTransform.anchoredPosition = new Vector2(0, -8);
-                var c = rt.gameObject.AddComponent<StatChip>();
-                Set(c, "bg", bg, "label", label, "value", value);
-                p.statChip = Save<StatChip>(rt, Widgets + "/Stat Chip.prefab");
+                var c = Card(null, "Stat Chip", new Vector2(165, 73), 18, Color.white, Palette.Border, 2);
+                var label = Spaced(UI.Txt(c.root, "LABEL", 11, Palette.TextSoft, Fonts.Heavy, TextAnchor.UpperLeft, "Label"), 8);
+                var lrt = label.rectTransform; lrt.anchorMin = lrt.anchorMax = lrt.pivot = new Vector2(0, 1); lrt.anchoredPosition = new Vector2(18, -12); lrt.sizeDelta = new Vector2(130, 15);
+                var value = UI.Txt(c.root, "0", 28, Palette.Text, Fonts.Title, TextAnchor.UpperLeft, "Value");
+                var vrt = value.rectTransform; vrt.anchorMin = vrt.anchorMax = vrt.pivot = new Vector2(0, 1); vrt.anchoredPosition = new Vector2(18, -27); vrt.sizeDelta = new Vector2(100, 34);
+                var chip = c.root.gameObject.AddComponent<StatChip>();
+                Set(chip, "bg", c.fill, "border", c.border, "label", label, "value", value);
+                p.statChip = Save<StatChip>(c.root, Widgets + "/Stat Chip.prefab");
 
+                // Nov 4 progress bar (not in Figma): short bar on the right, beside the value
                 var v = (StatChip)PrefabUtility.InstantiatePrefab(p.statChip);
-                var vrt = (RectTransform)v.transform;
-                var face = vrt.Find("Face");
-                var track = UI.Round(face, "Progress", Palette.Hex("F6E8E1"), 3);
-                var trt = track.rectTransform; trt.sizeDelta = new Vector2(120, 6); trt.anchoredPosition = new Vector2(0, -27);
+                var root = (RectTransform)v.transform;
+                var track = UI.Round(root, "Progress", Palette.Hex("F6E8E1"), 3);
+                var trt = track.rectTransform; trt.anchorMin = trt.anchorMax = trt.pivot = new Vector2(1, 0);
+                trt.sizeDelta = new Vector2(64, 6); trt.anchoredPosition = new Vector2(-16, 18);
                 var fill = UI.Round(track.transform, "Fill", Palette.WireSolved, 3);
                 var frt = fill.rectTransform; frt.anchorMin = frt.anchorMax = frt.pivot = new Vector2(0, 0.5f);
                 frt.anchoredPosition = Vector2.zero; frt.sizeDelta = new Vector2(0, 6);
-                ((RectTransform)face.Find("Value")).anchoredPosition = new Vector2(0, -5);
                 Set(v, "barTrack", trt, "barFill", fill);
-                p.statChipProgress = Save<StatChip>(vrt, Widgets + "/Stat Chip Progress.prefab");
+                p.statChipProgress = Save<StatChip>(root, Widgets + "/Stat Chip Progress.prefab");
             }
 
-            // ---- toolbar tool
+            // ---- Figma "Tool Button": 64 rounded square (r22), 5px shadow, 28px icon, cost badge on the top-right corner, label 14 below
             {
                 var rt = NewRoot("Tool");
                 rt.anchorMin = rt.anchorMax = new Vector2(0, 1); rt.pivot = new Vector2(0.5f, 1);
                 rt.sizeDelta = new Vector2(64, 91);
-                var shadow = UI.Circle(rt, "Shadow", Palette.Border, 64, true);
-                shadow.rectTransform.anchorMin = shadow.rectTransform.anchorMax = new Vector2(0.5f, 1); shadow.rectTransform.anchoredPosition = new Vector2(0, -34);
-                var circle = UI.Circle(shadow.transform, "Face", Color.white, 64);
-                circle.rectTransform.anchoredPosition = new Vector2(0, 2); circle.rectTransform.sizeDelta = new Vector2(64, 61);
-                var icon = UI.Icon(circle.transform, "Icon", "icon_undo", 28);
-                var badge = UI.Round(rt, "Price", Palette.Coin, 10);
-                var brt = badge.rectTransform; brt.anchorMin = brt.anchorMax = new Vector2(0.5f, 1); brt.sizeDelta = new Vector2(48, 20); brt.anchoredPosition = new Vector2(0, -64);
-                var badgeIcon = UI.Icon(brt, "Icon", "icon_coin", 13); badgeIcon.rectTransform.anchoredPosition = new Vector2(-12, 0);
-                var price = UI.Txt(brt, "20", 12, Palette.Text, Fonts.Title, TextAnchor.MiddleCenter, "Value"); price.rectTransform.anchoredPosition = new Vector2(7, 0);
-                var label = UI.Txt(rt, "Undo", 12, Palette.TextSoft, Fonts.Heavy, TextAnchor.MiddleCenter, "Label");
-                label.rectTransform.anchorMin = label.rectTransform.anchorMax = new Vector2(0.5f, 1);
-                label.rectTransform.anchoredPosition = new Vector2(0, -84);
-                var button = UI.Button(shadow, null);
+                var sq = Card(rt, "Square", new Vector2(64, 64), 22, Color.white, Palette.Border, 2, Palette.Shadow, 5, true);
+                sq.root.anchorMin = sq.root.anchorMax = sq.root.pivot = new Vector2(0.5f, 1); sq.root.anchoredPosition = Vector2.zero;
+                var icon = UI.Icon(sq.root, "Icon", "icon_undo", 28);
+                var badge = Card(sq.root, "Price", new Vector2(50, 24), 12, Palette.Coin, Color.white, 2);
+                badge.root.anchorMin = badge.root.anchorMax = badge.root.pivot = new Vector2(0, 1); badge.root.anchoredPosition = new Vector2(34, 12);
+                var badgeIcon = UI.Icon(badge.root, "Icon", "icon_coin", 16);
+                badgeIcon.rectTransform.anchorMin = badgeIcon.rectTransform.anchorMax = new Vector2(0, 0.5f); badgeIcon.rectTransform.anchoredPosition = new Vector2(14, 0);
+                var price = UI.Txt(badge.root, "20", 13, Palette.Text, Fonts.Heavy, TextAnchor.MiddleLeft, "Value");
+                price.rectTransform.anchorMin = price.rectTransform.anchorMax = price.rectTransform.pivot = new Vector2(0, 0.5f);
+                price.rectTransform.anchoredPosition = new Vector2(25, 0); price.rectTransform.sizeDelta = new Vector2(24, 18);
+                var label = UI.Txt(rt, "Undo", 14, Palette.Text, Fonts.Heavy, TextAnchor.MiddleCenter, "Label");
+                label.rectTransform.anchorMin = label.rectTransform.anchorMax = label.rectTransform.pivot = new Vector2(0.5f, 1);
+                label.rectTransform.anchoredPosition = new Vector2(0, -72); label.rectTransform.sizeDelta = new Vector2(80, 19);
+                var button = sq.root.gameObject.AddComponent<Button>(); button.transition = Selectable.Transition.None; button.targetGraphic = sq.fill;
+                sq.root.gameObject.AddComponent<PressScale>().pressed = 0.9f;   // A10: tool presses to 0.9
                 var c = rt.gameObject.AddComponent<ToolButton>();
-                Set(c, "button", button, "circle", circle, "icon", icon, "badge", badge, "badgeIcon", badgeIcon, "price", price, "label", label, "group", Group(rt.gameObject));
+                Set(c, "button", button, "square", sq.fill, "squareBorder", sq.border, "squareShadow", sq.shadow, "icon", icon, "badge", badge.fill, "badgeBorder", badge.border,
+                    "badgeIcon", badgeIcon, "price", price, "label", label, "group", Group(rt.gameObject));
                 p.tool = Save<ToolButton>(rt, Widgets + "/Tool Button.prefab");
             }
 
-            // ---- settings toggle
+            // ---- settings toggle (Figma 08 · Pause): white, 2px border, r20
             {
-                var t = NewRoot("tmp");
-                var bg = UI.Round(t, "Toggle", Palette.Cream, 20, true);
-                var rt = bg.rectTransform; rt.SetParent(null, false); Object.DestroyImmediate(t.gameObject);
-                rt.sizeDelta = new Vector2(106, 40);
+                var c = Card(null, "Toggle", new Vector2(106, 40), 20, Color.white, Palette.Border, 2, null, 0, true);
+                var rt = c.root;
                 var label = UI.Txt(rt, "Sound", 14, Palette.Text, Fonts.Heavy, TextAnchor.MiddleLeft, "Label");
                 label.rectTransform.anchorMin = new Vector2(0, 0); label.rectTransform.anchorMax = new Vector2(1, 1); label.rectTransform.offsetMin = new Vector2(14, 0); label.rectTransform.offsetMax = Vector2.zero;
-                var track = UI.Round(rt, "Track", Palette.Border, 10);
+                var track = UI.Round(rt, "Track", Palette.Locked, 10);
                 var trt = track.rectTransform; trt.anchorMin = trt.anchorMax = new Vector2(1, 0.5f); trt.sizeDelta = new Vector2(34, 20); trt.anchoredPosition = new Vector2(-27, 0);
                 var knob = UI.Circle(trt, "Knob", Color.white, 16);
                 knob.rectTransform.anchoredPosition = new Vector2(-7, 0);
-                var button = UI.Button(bg, null);
-                var c = rt.gameObject.AddComponent<SettingsToggle>();
-                Set(c, "button", button, "label", label, "track", track, "knob", knob.rectTransform);
+                var button = rt.gameObject.AddComponent<Button>(); button.transition = Selectable.Transition.None; button.targetGraphic = c.fill;
+                rt.gameObject.AddComponent<PressScale>();
+                var t = rt.gameObject.AddComponent<SettingsToggle>();
+                Set(t, "button", button, "label", label, "track", track, "knob", knob.rectTransform);
                 p.toggle = Save<SettingsToggle>(rt, Widgets + "/Settings Toggle.prefab");
             }
 
-            // ---- level tile
+            // ---- Figma "Level Tile": 54 rounded square (r18), 4px shadow; Current adds a 3px white border and a paw badge
             {
-                var t = NewRoot("tmp");
-                var bg = UI.Round(t, "Level Tile", Color.white, 18, true);
-                var rt = bg.rectTransform; rt.SetParent(null, false); Object.DestroyImmediate(t.gameObject);
-                rt.anchorMin = rt.anchorMax = new Vector2(0, 1);
-                rt.sizeDelta = new Vector2(54, 54);
-                var num = UI.Txt(rt, "1", 20, Palette.Text, Fonts.Title, TextAnchor.MiddleCenter, "Number"); UI.Stretch(num.rectTransform);
-                var icon = UI.Icon(rt, "Icon", "icon_lock", 20);
-                var button = UI.Button(bg, null);
-                var c = rt.gameObject.AddComponent<LevelTile>();
-                c.bg = bg; c.num = num; c.icon = icon; c.button = button;
+                var c = Card(null, "Level Tile", new Vector2(54, 54), 18, Palette.Mint, Palette.Mint, 3, Palette.MintShadow, 4, true);
+                var rt = c.root; rt.anchorMin = rt.anchorMax = new Vector2(0, 1);
+                var num = UI.Txt(rt, "01", 20, Color.white, Fonts.Title, TextAnchor.MiddleCenter, "Number"); UI.Stretch(num.rectTransform);
+                var icon = UI.Icon(rt, "Lock", "icon_lock", 20); icon.color = new Color(1, 1, 1, 0.55f);
+                var paw = Card(rt, "Paw badge", new Vector2(22, 22), 11, Palette.Coin, Color.white, 2);
+                paw.root.anchorMin = paw.root.anchorMax = paw.root.pivot = new Vector2(0, 1); paw.root.anchoredPosition = new Vector2(37, 9);
+                UI.Icon(paw.root, "Icon", "icon_paw", 14);
+                var button = rt.gameObject.AddComponent<Button>(); button.transition = Selectable.Transition.None; button.targetGraphic = c.fill;
+                rt.gameObject.AddComponent<PressScale>();
+                var t = rt.gameObject.AddComponent<LevelTile>();
+                t.shadow = c.shadow; t.border = c.border; t.bg = c.fill; t.num = num; t.icon = icon; t.paw = paw.root.gameObject; t.button = button;
                 p.tile = Save<LevelTile>(rt, Widgets + "/Level Tile.prefab");
             }
 
@@ -466,6 +481,25 @@ namespace Untangle.EditorTools
             return t;
         }
 
+        /// Rounded info pill that hugs its text (Figma 07 "Remaining", 08 level info).
+        static TMP_Text InfoPill(RectTransform panel, string name, string text, float y, Color bg, Color fg, float size, bool dot)
+        {
+            var pill = UI.Round(panel, name, bg, 12);
+            var rt = At(pill.rectTransform, y, 200, 28);
+            var hl = pill.gameObject.AddComponent<HorizontalLayoutGroup>();
+            hl.padding = new RectOffset(12, 12, 4, 4); hl.spacing = 6; hl.childAlignment = TextAnchor.MiddleCenter;
+            hl.childControlWidth = true; hl.childControlHeight = false; hl.childForceExpandWidth = false; hl.childForceExpandHeight = false;
+            pill.gameObject.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            if (dot)
+            {
+                var d = UI.Circle(rt, "Dot", fg, 10);
+                var le = d.gameObject.AddComponent<LayoutElement>(); le.preferredWidth = 10; le.preferredHeight = 10;
+            }
+            var t = UI.Txt(rt, text, size, fg, Fonts.Heavy, TextAnchor.MiddleCenter, "Text");
+            t.rectTransform.sizeDelta = new Vector2(100, 20);
+            return t;
+        }
+
         static PillButton SheetButton(Prefabs p, RectTransform panel, string label, UI.Style style, float y, float w = 342, float h = 58)
         {
             var b = Pill(p, panel, label, style);
@@ -505,8 +539,9 @@ namespace Untangle.EditorTools
         {
             var root = UI.Stretch(NewRoot(bottom ? "Sheet Frame" : "Sheet Frame Center"));
             var scrim = Scrim(root, out var scrimButton);
+            scrim.color = new Color(Palette.Scrim.r, Palette.Scrim.g, Palette.Scrim.b, 0.4f);   // A7: scrim fades to 40%
             var holder = UI.Stretch(UI.Rect(root, "SafeHolder"));
-            var panelImg = UI.Round(holder, "Panel", Color.white, 32, true);
+            var panelImg = UI.Round(holder, "Panel", Color.white, bottom ? 40 : 32, true);
             var panel = panelImg.rectTransform;
             Button close = null;
             if (bottom)
@@ -514,10 +549,10 @@ namespace Untangle.EditorTools
                 panel.anchorMin = panel.anchorMax = new Vector2(0.5f, 0); panel.pivot = new Vector2(0.5f, 0);
                 panel.sizeDelta = new Vector2(394, 300 + 60);
                 panel.anchoredPosition = new Vector2(0, -60);
-                close = IconBtn(p, panel, "icon_close", 44, "Close");
+                close = IconBtn(p, panel, "icon_close", 48, "Close");
                 var crt = (RectTransform)close.transform;
                 crt.anchorMin = crt.anchorMax = new Vector2(1, 1);
-                crt.anchoredPosition = new Vector2(-46, -(20 + 22));
+                crt.anchoredPosition = new Vector2(-(24 + 24), -(20 + 24));
             }
             else
             {
@@ -539,6 +574,17 @@ namespace Untangle.EditorTools
             else panel.sizeDelta = new Vector2(342, height);
             var c = frame.gameObject.AddComponent<T>();
             build(c, panel);
+            if (bottom)
+            {
+                var rows = new List<RectTransform>();
+                foreach (RectTransform child in panel)
+                    if (child.name != "Close" && !child.name.StartsWith("Mochi") && child.name != "Pack template") rows.Add(child);
+                var so = new SerializedObject(frame);
+                var arr = so.FindProperty("reveal");
+                arr.arraySize = rows.Count;
+                for (int i = 0; i < rows.Count; i++) arr.GetArrayElementAtIndex(i).objectReferenceValue = rows[i];
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
             return Save<T>((RectTransform)frame.transform, Sheets + "/" + name + ".prefab");
         }
 
@@ -550,8 +596,8 @@ namespace Untangle.EditorTools
             p.pause = SheetVariant<PauseSheet>(p, true, "Pause", 483, (s, panel) =>
             {
                 s.mochi = Mochi(panel, "neutral");
-                Title(panel, "Paused", 80, 32);
-                s.line = Line(panel, "Level 12 · 5 moves left", 133, 15, Palette.TextSoft);
+                Title(panel, "Paused", 80, 34);
+                s.line = InfoPill(panel, "Level info", "Level 12 · 5 moves left", 133, Palette.Cream, Palette.TextSoft, 14, false);
                 SettingsRow(p, panel, 189);
                 s.resume = SheetButton(p, panel, "Resume", UI.Style.Primary, 241);
                 s.restart = SheetButton(p, panel, "Restart level", UI.Style.Secondary, 311);
@@ -570,8 +616,8 @@ namespace Untangle.EditorTools
             p.outOfMoves = SheetVariant<OutOfMovesSheet>(p, true, "Out of Moves", 361, (s, panel) =>
             {
                 s.mochi = Mochi(panel, "sad");
-                Title(panel, "Out of moves!", 80, 32);
-                s.line = Line(panel, "<color=#FF5A6E>●</color>  2 crossings still tangled", 133, 15, Palette.Text);
+                Title(panel, "Out of moves!", 80, 34);
+                s.line = InfoPill(panel, "Remaining", "2 crossings still tangled", 133, Palette.DangerBg, Palette.WireRed, 15, true);
                 s.undo = SheetButton(p, panel, "Undo last move", UI.Style.Mint, 189);
                 s.undoCost = CostChip(s.undo, 20);
                 s.retry = SheetButton(p, panel, "Retry level", UI.Style.Primary, 259);
@@ -623,8 +669,9 @@ namespace Untangle.EditorTools
                 At(UI.Txt(panel, "Untangled!", 38, Palette.Pink, Fonts.Title, TextAnchor.MiddleCenter, "Title").rectTransform, 64, 300, 46);
                 s.subtitle = UI.Txt(panel, "Level 12 complete · Mochi is purring", 14, Palette.TextSoft, Fonts.Body, TextAnchor.MiddleCenter, "Subtitle");
                 At(s.subtitle.rectTransform, 122, 300, 20);
-                var row = UI.Round(panel, "Reward", Palette.Hex("FFF6DE"), 18);
-                At(row.rectTransform, 154, 175, 58);
+                var rewardCard = Card(panel, "Reward", new Vector2(175, 58), 18, Palette.Hex("FFF6DE"), Palette.Coin, 2);
+                var row = rewardCard.root;
+                At(row, 154, 175, 58);
                 var ci = UI.Icon(row.transform, "Icon/Coin", "icon_coin", 32); ci.rectTransform.anchoredPosition = new Vector2(-53, 0);
                 var amt = UI.Txt(row.transform, "+30", 28, Palette.Text, Fonts.Title, TextAnchor.MiddleCenter, "Amount"); amt.rectTransform.anchoredPosition = new Vector2(-3, 0);
                 var lab = UI.Txt(row.transform, "coins", 14, Palette.TextSoft, Fonts.Heavy, TextAnchor.MiddleCenter, "Label"); lab.rectTransform.anchoredPosition = new Vector2(50, 0);
@@ -639,7 +686,7 @@ namespace Untangle.EditorTools
                 }
                 s.movesValue = Stat("MOVES USED", "4 / 7", -55);
                 s.hintsValue = Stat("HINTS USED", "0", 55);
-                s.next = SheetButton(p, panel, "Next level", UI.Style.Primary, 287, 294);
+                s.next = SheetButton(p, panel, "Next level  →", UI.Style.Primary, 287, 294);
                 s.replay = SheetButton(p, panel, "Replay", UI.Style.Secondary, 357, 294);
                 s.confettiRoot = (RectTransform)s.transform;
             });
@@ -684,7 +731,7 @@ namespace Untangle.EditorTools
 
             // label row; the left one leads with a check (the fonts have no ✓ glyph)
             var row = UI.Rect(panel, left ? "Label · Left" : "Label · Right");
-            row.anchorMin = row.anchorMax = new Vector2(0.5f, 1); row.sizeDelta = new Vector2(150, 20); row.anchoredPosition = new Vector2(x, -305);
+            row.anchorMin = row.anchorMax = new Vector2(0.5f, 1); row.sizeDelta = new Vector2(135, 20); row.anchoredPosition = new Vector2(x, -305);
             var hl = row.gameObject.AddComponent<HorizontalLayoutGroup>();
             hl.childAlignment = TextAnchor.MiddleCenter; hl.spacing = 4; hl.childControlWidth = true; hl.childControlHeight = false;
             hl.childForceExpandWidth = false; hl.childForceExpandHeight = false;
@@ -696,6 +743,8 @@ namespace Untangle.EditorTools
             }
             label = UI.Txt(row, left ? "Press the switch" : "The lock opens", 13, color, Fonts.Heavy, TextAnchor.MiddleCenter, "Text");
             label.rectTransform.sizeDelta = new Vector2(120, 20);
+            // long labels ("Partner blocked = no move") shrink to their pane instead of running into the other one
+            label.enableAutoSizing = true; label.fontSizeMin = 9; label.fontSizeMax = 13;
 
             foreach (var key in MechanicIntro.Keys)
             {
@@ -769,7 +818,9 @@ namespace Untangle.EditorTools
         {
             var rt = UI.Stretch(NewRoot(name));
             rt.gameObject.AddComponent<CanvasGroup>();
-            UI.Deco(rt);
+            void D(float x, float y, float size, Color c, float a) { var d = UI.Circle(rt, "Deco", new Color(c.r, c.g, c.b, a), size); UI.Top(d.rectTransform, x, y, size, size); }
+            D(300, 90, 80, Color.white, 0.55f); D(4, 274, 52, Color.white, 0.6f);
+            D(342, 602, 36, Palette.WireNormal, 0.25f); D(-10, 730, 60, Palette.Mint, 0.2f);
             return rt;
         }
 
@@ -780,29 +831,69 @@ namespace Untangle.EditorTools
             return c;
         }
 
-        static Material LogoMaterial()
+        /// The logo gets its own static font asset (only "Untangle", 20px SDF padding) so its thick outline never samples
+        /// neighbouring glyphs in the shared Fredoka atlas.
+        static TMP_FontAsset LogoFont()
         {
-            const string path = "Assets/Untangle/Resources/Fonts/Fredoka-Bold SDF - Logo.mat";
+            const string path = "Assets/Untangle/Resources/Fonts/Fredoka-Bold Logo SDF.asset";
+            var fa = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(path);
+            if (fa != null) return fa;
+            var font = AssetDatabase.LoadAssetAtPath<Font>("Assets/Untangle/Resources/Fonts/Fredoka-Bold.ttf");
+            fa = TMP_FontAsset.CreateFontAsset(font, 90, 20, UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA, 512, 512, AtlasPopulationMode.Dynamic, true);
+            fa.name = "Fredoka-Bold Logo SDF";
+            fa.TryAddCharacters("Untangle", out _);
+            fa.atlasPopulationMode = AtlasPopulationMode.Static;
+            AssetDatabase.CreateAsset(fa, path);
+            fa.atlasTextures[0].name = "Fredoka-Bold Logo SDF Atlas"; AssetDatabase.AddObjectToAsset(fa.atlasTextures[0], fa);
+            fa.material.name = "Fredoka-Bold Logo SDF Material"; AssetDatabase.AddObjectToAsset(fa.material, fa);
+            EditorUtility.SetDirty(fa);
+            AssetDatabase.SaveAssets();
+            return fa;
+        }
+
+        static Material OutlineMaterial(string name, Color outline, float width)
+        {
+            string path = "Assets/Untangle/Resources/Fonts/Fredoka-Bold SDF - " + name + ".mat";
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (mat == null) { mat = new Material(Fonts.Title.material); AssetDatabase.CreateAsset(mat, path); }
-            mat.CopyPropertiesFromMaterial(Fonts.Title.material);
-            mat.name = "Fredoka-Bold SDF - Logo";
-            // legacy look: Outline (2.5, -2.5) + Shadow (0, -5) in the text colour
+            var baseMat = LogoFont().material;
+            if (mat == null) { mat = new Material(baseMat); AssetDatabase.CreateAsset(mat, path); }
+            mat.shader = baseMat.shader;
+            mat.CopyPropertiesFromMaterial(baseMat);
+            mat.name = "Fredoka-Bold SDF - " + name;
             mat.EnableKeyword("OUTLINE_ON");
-            mat.SetColor("_OutlineColor", Palette.Text); mat.SetFloat("_OutlineWidth", 0.22f);
-            mat.EnableKeyword("UNDERLAY_ON");
-            mat.SetColor("_UnderlayColor", Palette.Text); mat.SetFloat("_UnderlayOffsetX", 0f); mat.SetFloat("_UnderlayOffsetY", -0.75f);
-            mat.SetFloat("_UnderlayDilate", 0.22f); mat.SetFloat("_UnderlaySoftness", 0f);
+            mat.SetColor("_OutlineColor", outline); mat.SetFloat("_OutlineWidth", width);
+            mat.DisableKeyword("UNDERLAY_ON");
             EditorUtility.SetDirty(mat);
             return mat;
         }
 
+        static void Logo(RectTransform root)
+        {
+            var logoFont = LogoFont();
+            var shadowMat = OutlineMaterial("Logo Shadow", Palette.PinkShadow, 0.22f);
+            var faceMat = OutlineMaterial("Logo", Color.white, 0.22f);
+            var shadow = UI.Txt(root, "Untangle", 68, new Color(Palette.PinkShadow.r, Palette.PinkShadow.g, Palette.PinkShadow.b, 0.9f), Fonts.Title, TextAnchor.MiddleCenter, "Logo shadow");
+            UI.Top(shadow.rectTransform, 13, 133, 364, 82);
+            shadow.font = logoFont; shadow.fontSharedMaterial = shadowMat; shadow.extraPadding = true;
+            var face = UI.Txt(root, "Untangle", 68, Palette.Pink, Fonts.Title, TextAnchor.MiddleCenter, "Logo");
+            UI.Top(face.rectTransform, 13, 128, 364, 82);
+            face.font = logoFont; face.fontSharedMaterial = faceMat; face.extraPadding = true;
+        }
+
+        static RectTransform BoardCard(Transform parent, string name, Vector2 size, bool raycast)
+        {
+            var c = Card(parent, name, size, 32, Palette.Board, Palette.Border, 2, Palette.BoardShadow, 6, raycast);
+            var stitchGo = new GameObject("Stitch", typeof(RectTransform), typeof(CanvasRenderer)) { layer = 5 };
+            var srt = (RectTransform)stitchGo.transform; srt.SetParent(c.root, false);
+            UI.Stretch(srt, 10, 10, 10, 10);
+            var dash = stitchGo.AddComponent<DashedOutline>();
+            dash.color = Palette.StitchDash; dash.radius = 24; dash.thickness = 2; dash.dash = 6; dash.gap = 5; dash.raycastTarget = false;
+            return c.root;
+        }
+
         static MiniBoard MiniBoardCard(Transform parent, float w, float h)
         {
-            var card = UI.Round(parent, "Board", Palette.Board, 28);
-            var root = card.rectTransform; root.sizeDelta = new Vector2(w, h);
-            var stitch = UI.Round(root, "Stitch", Palette.Stitch, 22); UI.Stretch(stitch.rectTransform, 10, 10, 10, 10);
-            var inner = UI.Round(stitch.transform, "Inner", Palette.Board, 21); UI.Stretch(inner.rectTransform, 1.5f, 1.5f, 1.5f, 1.5f);
+            var root = BoardCard(parent, "Board", new Vector2(w, h), false);
             return root.gameObject.AddComponent<MiniBoard>();
         }
 
@@ -820,7 +911,7 @@ namespace Untangle.EditorTools
         {
             var w = Inst(p.wire, m.root);
             w.name = "Wire " + a + b;
-            w.transform.SetSiblingIndex(1);
+            w.transform.SetSiblingIndex(m.root.Find("Stitch").GetSiblingIndex() + 1);   // wires sit under slots and yarn
             w.SetStyle(style, false);
             var list = new List<MiniBoard.Link>(m.wires) { new MiniBoard.Link { view = w, a = a, b = b } };
             m.wires = list.ToArray();
@@ -831,7 +922,6 @@ namespace Untangle.EditorTools
 
         static void BakeScreens(Prefabs p)
         {
-            p.logo = LogoMaterial();
 
             // ---------------- 01 · Home
             {
@@ -839,35 +929,34 @@ namespace Untangle.EditorTools
                 var settings = IconBtn(p, root, "icon_settings", 48, "Settings");
                 UI.Top((RectTransform)settings.transform, 24, 16, 48, 48);
                 Pills(p, root, false, 174, 22); Pills(p, root, true, 268, 22);
-                var tag = UI.Round(root, "Tag", Palette.Hex("FFE3EC"), 15);
+                var tag = UI.Round(root, "Tag", Palette.Mint, 16);
                 UI.Top(tag.rectTransform, 129, 98, 133, 30);
-                var tagT = UI.Txt(tag.transform, "YARN PUZZLE", 13, Palette.Pink, Fonts.Heavy, TextAnchor.MiddleCenter, "Text"); UI.Stretch(tagT.rectTransform);
-                var logo = UI.Txt(root, "Untangle", 66, Palette.Pink, Fonts.Title, TextAnchor.MiddleCenter, "Logo");
-                UI.Top(logo.rectTransform, 33, 128, 324, 82);
-                logo.fontSharedMaterial = p.logo; logo.extraPadding = true;
-                var sub = UI.Txt(root, "Gently untangle the yarn.\nMake Mochi purr!", 16, Palette.TextSoft, Fonts.Body, TextAnchor.MiddleCenter, "Subtitle");
-                UI.Top(sub.rectTransform, 64, 222, 262, 46);
+                var tagT = Spaced(UI.Txt(tag.transform, "YARN PUZZLE", 13, Color.white, Fonts.Heavy, TextAnchor.MiddleCenter, "Text"), 12); UI.Stretch(tagT.rectTransform);
+                Logo(root);
+                var sub = UI.Txt(root, "Gently untangle the yarn.\nMake Mochi purr!", 17, Palette.TextSoft, Fonts.Body, TextAnchor.MiddleCenter, "Subtitle");
+                UI.Top(sub.rectTransform, 44, 222, 302, 46);
+                sub.lineSpacing = -2;
 
                 // hero board (Figma 01 · Hero board)
                 var hero = MiniBoardCard(root, 300, 250);
                 hero.name = "Hero board";
                 UI.Top(hero.root, 45, 290, 300, 250);
                 MiniSlot(hero, new Vector2(150, 125));
-                MiniYarn(hero, "A", "Grumpy", "Mint", new Vector2(56, 56));
-                MiniYarn(hero, "B", "Grumpy", "Lavender", new Vector2(244, 64));
-                MiniYarn(hero, "C", "Grumpy", "Pink", new Vector2(60, 196));
-                MiniYarn(hero, "D", "Grumpy", "Butter", new Vector2(236, 200));
+                MiniYarn(hero, "A", "Default", "Pink", new Vector2(56, 56));
+                MiniYarn(hero, "B", "Default", "Lavender", new Vector2(244, 64));
+                MiniYarn(hero, "C", "Default", "Butter", new Vector2(60, 196));
+                MiniYarn(hero, "D", "Default", "Mint", new Vector2(236, 200));
                 MiniWire(p, hero, "A", "D", WireStyle.Crossing); MiniWire(p, hero, "B", "C", WireStyle.Crossing);
                 MiniWire(p, hero, "A", "B", WireStyle.Normal); MiniWire(p, hero, "C", "D", WireStyle.Normal);
                 MiniMarker(hero, new Vector2(150, 131));
 
                 var m = UI.Icon(root, "Mochi", "mochi_happy", 162, 148.5f);
                 UI.Top(m.rectTransform, 114, 421, 162, 148.5f);
-                var play = Pill(p, root, "Play · Level 1", UI.Style.Primary, 22, "Play");
+                var play = Pill(p, root, "Play  ·  Level 1", UI.Style.Primary, 20, "Play");
                 UI.Bottom((RectTransform)play.transform, 24, 640, 342, 64, 810);
-                var how = Pill(p, root, "How to play", UI.Style.Secondary, 17);
+                var how = Pill(p, root, "How to play", UI.Style.Secondary, 20);
                 UI.Bottom((RectTransform)how.transform, 24, 718, 167, 58, 810);
-                var lv = Pill(p, root, "Levels", UI.Style.Secondary, 17);
+                var lv = Pill(p, root, "Levels", UI.Style.Secondary, 20);
                 UI.Bottom((RectTransform)lv.transform, 199, 718, 167, 58, 810);
                 var foot = UI.Txt(root, "50 levels · No timer · Just relax", 13, Palette.TextSoft, Fonts.Body, TextAnchor.MiddleCenter, "Footer");
                 UI.Bottom(foot.rectTransform, 24, 786, 342, 18, 810);
@@ -909,8 +998,8 @@ namespace Untangle.EditorTools
 
                 void Rule(float y, string icon, string text)
                 {
-                    var row = UI.Round(root, "Rule", Color.white, 16);
-                    UI.Top(row.rectTransform, 24, y, 342, 54);
+                    var row = Card(root, "Rule", new Vector2(342, 54), 16, Color.white, Palette.Border, 2).root;
+                    UI.Top(row, 24, y, 342, 54);
                     var i = UI.Icon(row.transform, "Icon", icon, 34); i.rectTransform.anchorMin = i.rectTransform.anchorMax = new Vector2(0, 0.5f); i.rectTransform.anchoredPosition = new Vector2(31, 0);
                     var t = UI.Txt(row.transform, text, 15, Palette.Text, Fonts.Heavy, TextAnchor.MiddleLeft, "Text");
                     t.rectTransform.anchorMin = new Vector2(0, 0); t.rectTransform.anchorMax = new Vector2(1, 1); t.rectTransform.offsetMin = new Vector2(60, 0); t.rectTransform.offsetMax = new Vector2(-10, 0);
@@ -920,7 +1009,7 @@ namespace Untangle.EditorTools
                 Rule(y0 + 62, "yarn_Locked_Grey", "Locked yarn can't move.");
                 Rule(y0 + 124, "slot_invalid", "Wires can't pass through a yarn ball.");
 
-                var go = Pill(p, root, "Got it! Let's play", UI.Style.Primary, 19, "Play");
+                var go = Pill(p, root, "Got it! Let's play", UI.Style.Primary, 20, "Play");
                 UI.Bottom((RectTransform)go.transform, 24, 754, 342, 60, 810);
 
                 var s = root.gameObject.AddComponent<HowToPlayScreen>();
@@ -936,27 +1025,27 @@ namespace Untangle.EditorTools
                 var title = UI.Txt(root, "Levels", 22, Palette.Text, Fonts.Title, TextAnchor.MiddleLeft, "Title");
                 UI.Top(title.rectTransform, 84, 26, 80, 27);
                 Pills(p, root, false, 174, 22); Pills(p, root, true, 268, 22);
-                var h = UI.Txt(root, "Pick a ball of yarn", 26, Palette.Text, Fonts.Title, TextAnchor.MiddleLeft, "Heading");
-                UI.Top(h.rectTransform, 24, 78, 260, 34);
+                var h = UI.Txt(root, "Pick a ball of yarn", 28, Palette.Text, Fonts.Title, TextAnchor.MiddleLeft, "Heading");
+                UI.Top(h.rectTransform, 24, 78, 300, 34);
                 var count = UI.Txt(root, "0 / 50 untangled", 14, Palette.TextSoft, Fonts.Heavy, TextAnchor.MiddleLeft, "Count");
                 UI.Top(count.rectTransform, 24, 120, 160, 19);
-                var note = UI.Round(root, "Tutorial note", Palette.Hex("EAFBF5"), 12);
+                var note = UI.Round(root, "Tutorial note", Palette.NoteYellow, 10);
                 UI.Top(note.rectTransform, 190, 116, 176, 24);
-                var nt = UI.Txt(note.transform, "1–5 Tutorial · no move limit", 11, Palette.MintDark, Fonts.Heavy, TextAnchor.MiddleCenter, "Text"); UI.Stretch(nt.rectTransform);
-                var track = UI.Round(root, "Progress track", Palette.Hex("F6E6DC"), 6);
+                var nt = UI.Txt(note.transform, "1–5 Tutorial · no move limit", 12, Palette.Text, Fonts.Heavy, TextAnchor.MiddleCenter, "Text"); UI.Stretch(nt.rectTransform);
+                var track = UI.Round(root, "Progress track", Palette.Locked, 6);
                 UI.Top(track.rectTransform, 24, 146, 342, 12);
-                var val = UI.Round(track.transform, "Progress value", Palette.Pink, 6);
+                var val = UI.Round(track.transform, "Progress value", Palette.Mint, 6);
                 var pv = val.rectTransform; pv.anchorMin = new Vector2(0, 0); pv.anchorMax = new Vector2(0, 1); pv.pivot = new Vector2(0, 0.5f);
                 pv.sizeDelta = new Vector2(20, 0); pv.anchoredPosition = Vector2.zero;
-                var py = UI.Icon(track.transform, "Progress yarn", "yarn_Solved_Pink", 29);
+                var py = UI.Icon(track.transform, "Progress yarn", "yarn_Solved_Mint", 28.8f);
                 py.rectTransform.anchorMin = py.rectTransform.anchorMax = new Vector2(0, 0.5f);
                 py.rectTransform.anchoredPosition = new Vector2(20, 0);
                 void Legend(float x, float y, Color c, string label)
                 {
                     var dot = UI.Circle(root, "Legend " + label, c, 12); UI.Top(dot.rectTransform, x, y + 3, 12, 12);
-                    var t = UI.Txt(root, label, 13, Palette.TextSoft, Fonts.Heavy, TextAnchor.MiddleLeft, "Legend " + label + " text"); UI.Top(t.rectTransform, x + 18, y, 60, 18);
+                    var t = UI.Txt(root, label, 13, Palette.TextSoft, Fonts.Body, TextAnchor.MiddleLeft, "Legend " + label + " text"); UI.Top(t.rectTransform, x + 18, y, 60, 18);
                 }
-                Legend(24, 174, Palette.Mint, "Solved"); Legend(98, 174, Palette.Pink, "Current"); Legend(176, 174, Palette.Hex("D8CBC1"), "Locked");
+                Legend(24, 174, Palette.Mint, "Solved"); Legend(98, 174, Palette.Pink, "Current"); Legend(176, 174, Palette.Locked, "Locked");
 
                 var area = UI.Rect(root, "Scroll area");
                 area.anchorMin = new Vector2(0, 0); area.anchorMax = new Vector2(1, 1); area.offsetMin = new Vector2(0, 0); area.offsetMax = new Vector2(0, -206);
@@ -968,10 +1057,12 @@ namespace Untangle.EditorTools
                 grid.anchorMin = new Vector2(0.5f, 1); grid.anchorMax = new Vector2(0.5f, 1); grid.pivot = new Vector2(0.5f, 1);
                 grid.sizeDelta = new Vector2(342, 72 * 10 + 80); grid.anchoredPosition = new Vector2(0, -12);
                 scroll.content = grid; scroll.viewport = area;
-                var fade = UI.Round(root, "Bottom fade", new Color(Palette.Cream.r, Palette.Cream.g, Palette.Cream.b, 0.7f), 1);
-                fade.rectTransform.anchorMin = new Vector2(0, 0); fade.rectTransform.anchorMax = new Vector2(1, 0); fade.rectTransform.sizeDelta = new Vector2(0, 40); fade.rectTransform.pivot = new Vector2(0.5f, 0);
-                fade.rectTransform.anchoredPosition = Vector2.zero;
-                fade.pixelsPerUnitMultiplier = 100;
+                // Figma: 110px fade, transparent -> cream at 70%
+                var fade = UI.Img(root, "Bottom fade", null, Color.white);
+                fade.rectTransform.anchorMin = new Vector2(0, 0); fade.rectTransform.anchorMax = new Vector2(1, 0); fade.rectTransform.sizeDelta = new Vector2(0, 110); fade.rectTransform.pivot = new Vector2(0.5f, 0);
+                fade.rectTransform.anchoredPosition = new Vector2(0, -34);
+                var fg = fade.gameObject.AddComponent<UIGradient>();
+                fg.top = new Color(Palette.Cream.r, Palette.Cream.g, Palette.Cream.b, 0); fg.middle = Palette.Cream; fg.middleAt = 0.7f; fg.bottom = Palette.Cream;
 
                 var s = root.gameObject.AddComponent<LevelSelectScreen>();
                 Set(s, "back", back, "countText", count, "progressValue", pv, "progressYarn", py.rectTransform, "scroll", scroll, "grid", grid, "tilePrefab", p.tile, "tileStep", 72f);
@@ -983,10 +1074,14 @@ namespace Untangle.EditorTools
                 var root = ScreenRoot("Gameplay");
                 var pause = IconBtn(p, root, "icon_pause", 48, "Pause");
                 UI.Top((RectTransform)pause.transform, 24, 16, 48, 48);
-                var lt = UI.Txt(root, "LEVEL", 11, Palette.TextSoft, Fonts.Heavy, TextAnchor.MiddleLeft, "Level label");
-                UI.Top(lt.rectTransform, 84, 12, 60, 15);
-                var levelNumber = UI.Txt(root, "12", 26, Palette.Text, Fonts.Title, TextAnchor.MiddleLeft, "Level number");
-                UI.Top(levelNumber.rectTransform, 84, 27, 80, 31);
+                var title = UI.Rect(root, "Level title");
+                UI.Top(title, 84, 12, 41, 46);
+                var lt = Spaced(UI.Txt(title, "LEVEL", 11, Palette.TextSoft, Fonts.Heavy, TextAnchor.MiddleCenter, "Label"), 14);
+                lt.rectTransform.anchorMin = new Vector2(0, 1); lt.rectTransform.anchorMax = new Vector2(1, 1); lt.rectTransform.pivot = new Vector2(0.5f, 1);
+                lt.rectTransform.sizeDelta = new Vector2(20, 15); lt.rectTransform.anchoredPosition = Vector2.zero;
+                var levelNumber = UI.Txt(title, "12", 26, Palette.Text, Fonts.Title, TextAnchor.MiddleCenter, "Number");
+                levelNumber.rectTransform.anchorMin = new Vector2(0, 1); levelNumber.rectTransform.anchorMax = new Vector2(1, 1); levelNumber.rectTransform.pivot = new Vector2(0.5f, 1);
+                levelNumber.rectTransform.sizeDelta = new Vector2(20, 31); levelNumber.rectTransform.anchoredPosition = new Vector2(0, -15);
                 var coin = Pills(p, root, false, 174, 22);
                 var diamond = Pills(p, root, true, 268, 22);
 
@@ -995,7 +1090,7 @@ namespace Untangle.EditorTools
                     var c = Inst(src, root);
                     c.name = label;
                     UI.Top((RectTransform)c.transform, x, 80, 165, 73);
-                    c.transform.Find("Face/Label").GetComponent<TMP_Text>().text = label.ToUpperInvariant();
+                    c.transform.Find("Label").GetComponent<TMP_Text>().text = label.ToUpperInvariant();
                     return c;
                 }
                 var cross = Chip(p.statChipProgress, "Crossings", 24);
@@ -1019,11 +1114,12 @@ namespace Untangle.EditorTools
                     t.name = "Tool · " + name;
                     t.diamond = dia;
                     var rt = (RectTransform)t.transform; rt.anchoredPosition = new Vector2(x + 32, 0);
-                    t.transform.Find("Shadow/Face/Icon").GetComponent<Image>().sprite = Art.Get(icon);
+                    t.transform.Find("Square/Icon").GetComponent<Image>().sprite = Art.Get(icon);
                     t.transform.Find("Label").GetComponent<TMP_Text>().text = name;
-                    t.transform.Find("Price/Value").GetComponent<TMP_Text>().text = cost.ToString();
-                    t.transform.Find("Price").GetComponent<Image>().color = dia ? Palette.Diamond : Palette.Coin;
-                    t.transform.Find("Price/Icon").GetComponent<Image>().sprite = Art.Get(dia ? "icon_diamond" : "icon_coin");
+                    t.transform.Find("Square/Price/Value").GetComponent<TMP_Text>().text = cost.ToString();
+                    t.transform.Find("Square/Price/Fill").GetComponent<Image>().color = dia ? Palette.DiamondLight : Palette.Coin;
+                    t.transform.Find("Square/Price/Border").GetComponent<Image>().color = dia ? Palette.Diamond : Color.white;
+                    t.transform.Find("Square/Price/Icon").GetComponent<Image>().sprite = Art.Get(dia ? "icon_diamond" : "icon_coin");
                     return t;
                 }
                 var undo = Tool("Undo", "icon_undo", false, Economy.UndoCost, 0);
@@ -1074,17 +1170,8 @@ namespace Untangle.EditorTools
         /// The 342 x 412 board card with its stitched edge and the draw layers BoardView fills per level.
         static BoardView BoardFrame(RectTransform holder)
         {
-            var rt = UI.Rect(holder, "Board");
-            rt.sizeDelta = new Vector2(BoardView.W, BoardView.H);
+            var rt = BoardCard(holder, "Board", new Vector2(BoardView.W, BoardView.H), true);
             rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1); rt.pivot = new Vector2(0.5f, 1); rt.anchoredPosition = Vector2.zero;
-            var shade = UI.Round(rt, "Shadow", new Color(0.91f, 0.81f, 0.76f, 1f), 30, true);
-            UI.Stretch(shade.rectTransform, 0, 4, 0, -6);
-            var card = UI.Round(rt, "Card", Palette.Board, 30);
-            UI.Stretch(card.rectTransform);
-            var stitch = UI.Round(rt, "Stitch", Palette.Stitch, 22);
-            UI.Stretch(stitch.rectTransform, 10, 10, 10, 10);
-            var inner = UI.Round(stitch.transform, "Inner", Palette.Board, 21);
-            UI.Stretch(inner.rectTransform, 1.5f, 1.5f, 1.5f, 1.5f);
             var content = UI.Rect(rt, "Content");
             content.anchorMin = content.anchorMax = new Vector2(0, 1); content.pivot = new Vector2(0, 1);
             content.sizeDelta = new Vector2(BoardView.W, BoardView.H); content.anchoredPosition = Vector2.zero;
@@ -1134,9 +1221,9 @@ namespace Untangle.EditorTools
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
             cgo.AddComponent<GraphicRaycaster>();
 
-            var bg = UI.Img(cgo.transform, "Background", Art.Get("ui_round"), Palette.Cream);
-            bg.type = Image.Type.Sliced; bg.pixelsPerUnitMultiplier = 100;
-            UI.Stretch(bg.rectTransform, -50, -50, -50, -50);
+            var bg = UI.Img(cgo.transform, "Background", null, Color.white);   // Figma: FFE3EA -> FFF6EC at 55%
+            UI.Stretch(bg.rectTransform);
+            bg.gameObject.AddComponent<UIGradient>();
 
             var safe = UI.Stretch(UI.Rect(cgo.transform, "SafeArea"));
             var column = UI.Rect(safe, "Column");

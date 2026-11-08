@@ -11,7 +11,7 @@ namespace Untangle.Game
         public enum State { Default, Active, Unaffordable, Disabled }
         public bool diamond;
         [SerializeField] Button button;
-        [SerializeField] Image circle, icon, badge, badgeIcon;
+        [SerializeField] Image square, squareBorder, squareShadow, icon, badge, badgeBorder, badgeIcon;
         [SerializeField] TMP_Text price, label;
         [SerializeField] CanvasGroup group;
         public State state;
@@ -29,13 +29,17 @@ namespace Untangle.Game
         public void Set(State s)
         {
             state = s;
-            circle.color = s == State.Active ? Palette.Hex("FFE3E8") : Color.white;
-            icon.color = new Color(1, 1, 1, s == State.Unaffordable || s == State.Disabled ? 0.4f : 1f);
-            bool poor = s == State.Unaffordable;
-            badge.color = poor ? Palette.Hex("E6DCD5") : s == State.Active ? Palette.WireRed : (diamond ? Palette.Diamond : Palette.Coin);
+            // Figma Tool Button: Default / Active (pink, red border, red glow) / Unaffordable (icon 40%, grey badge with lock)
+            bool active = s == State.Active, poor = s == State.Unaffordable;
+            square.color = active ? Palette.PinkBg : Color.white;
+            squareBorder.color = active ? Palette.WireRed : Palette.Border;
+            squareShadow.color = active ? new Color(Palette.WireRed.r, Palette.WireRed.g, Palette.WireRed.b, 0.35f) : Palette.Shadow;
+            icon.color = new Color(1, 1, 1, poor || s == State.Disabled ? 0.4f : 1f);
+            badge.color = poor ? Palette.Locked : diamond ? Palette.DiamondLight : Palette.Coin;
+            badgeBorder.color = !poor && diamond ? Palette.Diamond : Color.white;
             badgeIcon.sprite = Art.Get(poor ? "icon_lock" : diamond ? "icon_diamond" : "icon_coin");
-            price.color = s == State.Active ? Color.white : Palette.Text;
-            label.color = new Color(Palette.TextSoft.r, Palette.TextSoft.g, Palette.TextSoft.b, poor || s == State.Disabled ? 0.5f : 1f);
+            price.color = poor ? Palette.TextSoft : Palette.Text;
+            label.color = new Color(Palette.Text.r, Palette.Text.g, Palette.Text.b, poor || s == State.Disabled ? 0.5f : 1f);
             group.alpha = s == State.Disabled ? 0.5f : 1f;
         }
 

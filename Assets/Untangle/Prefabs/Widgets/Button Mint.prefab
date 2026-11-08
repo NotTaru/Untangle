@@ -8,6 +8,18 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 91708268638938785, guid: 4b1b1207869a0294c80e1002b49b82b7, type: 3}
+      propertyPath: m_Color.b
+      value: 0.5803922
+      objectReference: {fileID: 0}
+    - target: {fileID: 91708268638938785, guid: 4b1b1207869a0294c80e1002b49b82b7, type: 3}
+      propertyPath: m_Color.g
+      value: 0.7019608
+      objectReference: {fileID: 0}
+    - target: {fileID: 91708268638938785, guid: 4b1b1207869a0294c80e1002b49b82b7, type: 3}
+      propertyPath: m_Color.r
+      value: 0.24705882
+      objectReference: {fileID: 0}
     - target: {fileID: 1907453752024902896, guid: 4b1b1207869a0294c80e1002b49b82b7, type: 3}
       propertyPath: m_Pivot.x
       value: 0.5
@@ -88,33 +100,33 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 2746813061132489330, guid: 4b1b1207869a0294c80e1002b49b82b7, type: 3}
-      propertyPath: m_Color.b
-      value: 0.5803922
-      objectReference: {fileID: 0}
-    - target: {fileID: 2746813061132489330, guid: 4b1b1207869a0294c80e1002b49b82b7, type: 3}
-      propertyPath: m_Color.g
-      value: 0.7019608
-      objectReference: {fileID: 0}
-    - target: {fileID: 2746813061132489330, guid: 4b1b1207869a0294c80e1002b49b82b7, type: 3}
-      propertyPath: m_Color.r
-      value: 0.24705882
-      objectReference: {fileID: 0}
-    - target: {fileID: 2977416424168317744, guid: 4b1b1207869a0294c80e1002b49b82b7, type: 3}
+    - target: {fileID: 2054079420324744782, guid: 4b1b1207869a0294c80e1002b49b82b7, type: 3}
       propertyPath: m_Color.b
       value: 0.72156864
       objectReference: {fileID: 0}
-    - target: {fileID: 2977416424168317744, guid: 4b1b1207869a0294c80e1002b49b82b7, type: 3}
+    - target: {fileID: 2054079420324744782, guid: 4b1b1207869a0294c80e1002b49b82b7, type: 3}
       propertyPath: m_Color.g
       value: 0.827451
       objectReference: {fileID: 0}
-    - target: {fileID: 2977416424168317744, guid: 4b1b1207869a0294c80e1002b49b82b7, type: 3}
+    - target: {fileID: 2054079420324744782, guid: 4b1b1207869a0294c80e1002b49b82b7, type: 3}
       propertyPath: m_Color.r
       value: 0.43137255
       objectReference: {fileID: 0}
     - target: {fileID: 7951371833380237453, guid: 4b1b1207869a0294c80e1002b49b82b7, type: 3}
       propertyPath: m_Name
       value: Button Mint
+      objectReference: {fileID: 0}
+    - target: {fileID: 8729282712512801765, guid: 4b1b1207869a0294c80e1002b49b82b7, type: 3}
+      propertyPath: m_Color.b
+      value: 0.72156864
+      objectReference: {fileID: 0}
+    - target: {fileID: 8729282712512801765, guid: 4b1b1207869a0294c80e1002b49b82b7, type: 3}
+      propertyPath: m_Color.g
+      value: 0.827451
+      objectReference: {fileID: 0}
+    - target: {fileID: 8729282712512801765, guid: 4b1b1207869a0294c80e1002b49b82b7, type: 3}
+      propertyPath: m_Color.r
+      value: 0.43137255
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

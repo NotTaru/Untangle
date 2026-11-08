@@ -188,7 +188,7 @@ namespace Untangle.Game
         {
             Rt.DOKill();
             var s = DOTween.Sequence().SetTarget(Rt);
-            s.Append(Tw.Anchor(Rt, home, dur).SetEase(Ease.OutBack));
+            s.Append(Tw.Anchor(Rt, home, dur).SetEase(Ease.InOutCubic));   // Motion Spec 4 · Invalid drop: return 220ms ease-in-out
             s.AppendCallback(() => Lift(false));
             return s;
         }

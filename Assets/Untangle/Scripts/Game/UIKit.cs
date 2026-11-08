@@ -31,6 +31,23 @@ namespace Untangle.Game
         public static readonly Color Amber = Hex("FFB23F");
         public static readonly Color Scrim = new Color(0.35f, 0.24f, 0.21f, 0.45f);
         public static readonly Color Deco = Hex("FFE6EC");
+        // Figma "Untangle / Colors" tokens used by the hand-built prefabs
+        public static readonly Color Shadow = Hex("EAD3C6");        // drop shadow under cards and buttons
+        public static readonly Color PinkShadow = Hex("E3587F");
+        public static readonly Color MintShadow = Hex("3FB394");
+        public static readonly Color Locked = Hex("EFE4DC");        // neutral/locked
+        public static readonly Color LockedShadow = Hex("E2D3C8");
+        public static readonly Color BoardShadow = Hex("F0D9CC");
+        public static readonly Color StitchDash = Hex("F2D6C8");
+        public static readonly Color PinkBg = Hex("FFE6EC");        // bg/pink
+        public static readonly Color DangerBg = Hex("FFF0F2");
+        public static readonly Color SuccessBg = Hex("EEFBF4");
+        public static readonly Color WarningBg = Hex("FFF3DC");
+        public static readonly Color WarningLine = Hex("FFCC80");
+        public static readonly Color WarningFg = Hex("DE8714");
+        public static readonly Color DiamondLight = Hex("D6EEFF");
+        public static readonly Color GradientTop = Hex("FFE3EA");   // screen background: FFE3EA -> FFF6EC at 55%
+        public static readonly Color NoteYellow = Hex("FFF0C7");
     }
 
     /// Sprites exported from Figma (Assets/Untangle/Resources/Sprites), imported as Sprite assets by UntangleSpriteImporter
