@@ -106,6 +106,7 @@ namespace Untangle.Game
             SetHintText(null);
             UpdateHud(false);
             FitBoard();
+            Feedback.Duck(false);
         }
 
         public override void OnShow()
@@ -144,9 +145,10 @@ namespace Untangle.Game
         /// A22: amber pulse at 2 moves left, red pulse + shake + haptic at 1.
         void LowMovesWarning()
         {
-            if (movesLeft == 2) Tw.Pop(movesChip.rt, 1.1f, 0.35f);
+            if (movesLeft == 2) { Tw.Pop(movesChip.rt, 1.1f, 0.35f); Feedback.Play(Cue.Warn, 0.6f); }
             else if (movesLeft == 1)
             {
+                Feedback.Play(Cue.Warn, 0.9f, 1.12f);
                 DOTween.Sequence().Append(Tw.Pop(movesChip.rt, 1.12f, 0.35f)).Append(Tw.Shake(movesChip.rt, 5, 3, 0.3f))
                     .AppendInterval(1f).Append(Tw.Pop(movesChip.rt, 1.12f, 0.35f));
                 Feedback.Haptic("light");
@@ -203,9 +205,9 @@ namespace Untangle.Game
             {
                 eval = model.Evaluate(state);
                 board.Render(state, eval, true);
-                foreach (int u in r.unlockedYarns) { board.Fx.Sparkles(board.Yarn(u).home, Palette.Pink, 6, 26f); Feedback.Play("unlock"); }
-                if (r.pressedSwitch >= 0) Feedback.Play("click");
-                if (r.fellAsleep.Count > 0) Feedback.Play("yawn");
+                foreach (int u in r.unlockedYarns) { board.Fx.Sparkles(board.Yarn(u).home, Palette.Pink, 6, 26f); Feedback.Play(Cue.Unlock); }
+                if (r.pressedSwitch >= 0) Feedback.Play(Cue.Click);
+                if (r.fellAsleep.Count > 0) Feedback.Play(Cue.Yawn);
                 UpdateHud(true);
                 busy = false;
                 AfterMove();
@@ -224,7 +226,7 @@ namespace Untangle.Game
         {
             if (!Save.Spend(diamond, cost))
             {
-                btn.Shake();
+                btn.Shake(); Feedback.Play(Cue.Bonk, 0.6f);
                 (diamond ? diamondPill : coinPill).Bump();
                 DOVirtual.DelayedCall(0.25f, () => { if (diamond) Shop.OpenDiamonds(what, cost); else Shop.NeedCoins(what, cost); });
                 return false;
@@ -244,7 +246,8 @@ namespace Untangle.Game
             history.RemoveAt(history.Count - 1);
             busy = true;
             if (finished) finished = false;
-            Feedback.Play("rewind");
+            Feedback.Duck(false);
+            Feedback.Play(Cue.Rewind);
             float d = 0.84f;
             board.Yarn(snap.yarn).ArcTo(BoardView.ToUI(model.YarnPos(snap.state, snap.yarn)), d, 30f, 1.12f);
             if (snap.partner >= 0) board.Yarn(snap.partner).ArcTo(BoardView.ToUI(model.YarnPos(snap.state, snap.partner)), d, 30f, 1.12f);
@@ -274,7 +277,7 @@ namespace Untangle.Game
             hintsUsed++;
             var m = sol.path[0];
             var r = model.TryMove(state, m.yarn, m.slot);
-            Feedback.Play("chime");
+            Feedback.Play(Cue.Chime);
             DOVirtual.DelayedCall(0.45f, () => board.ShowHint(m.yarn, m.slot, r.partnerSlot));
         }
 
@@ -284,7 +287,7 @@ namespace Untangle.Game
             if (eraserMode) { SetEraser(false); return; }
             if (Save.Data.diamonds < Economy.EraserCost)
             {
-                eraserBtn.Shake(); diamondPill.Bump();
+                eraserBtn.Shake(); diamondPill.Bump(); Feedback.Play(Cue.Bonk, 0.6f);
                 DOVirtual.DelayedCall(0.25f, () => Shop.OpenDiamonds("Eraser", Economy.EraserCost));
                 return;
             }
@@ -334,7 +337,7 @@ namespace Untangle.Game
             int y = eraserPick;
             var next = model.Erase(state, y);
             var yv = board.Yarn(y);
-            Feedback.Play("poof");
+            Feedback.Play(Cue.Poof);
             board.HideTooltip();
             yv.SetEraserTarget(false);
             board.Fx.YarnBits(yv.home, Palette.Hex(ColorHex(model.yarnColor[y])));
@@ -365,6 +368,8 @@ namespace Untangle.Game
             var start = model.InitialState();
             busy = true; finished = false;
             levelTime = 0;
+            Feedback.Duck(false);
+            Feedback.Play(Cue.Rewind);
             float t = 0;
             for (int i = 0; i < model.YarnCount; i++)
             {
@@ -392,7 +397,8 @@ namespace Untangle.Game
             finished = true; busy = true;
             board.Deselect(); board.ClearHint();
             board.Render(state, eval, true, true);
-            Feedback.Play("win"); Feedback.Haptic("success");
+            Feedback.Duck(true);
+            Feedback.Play(Cue.Win); Feedback.Haptic("success");
             bool first = !Save.Data.rewarded.Contains(data.id);
             if (!Save.Data.completed.Contains(data.id)) Save.Data.completed.Add(data.id);
             if (first) { Save.Data.rewarded.Add(data.id); }
@@ -405,6 +411,7 @@ namespace Untangle.Game
             int id = data.id;
             var s = app.OpenSheet(app.Prefabs.win);
             Confetti(s.confettiRoot);
+            Feedback.Play(Cue.Confetti);
             s.mochi.DOLocalRotate(new Vector3(0, 0, 5), 0.5f).From(new Vector3(0, 0, -5)).SetLoops(-1, LoopType.Yoyo).SetEase(Ease.InOutSine);
             s.subtitle.text = $"Level {id} complete · Mochi is purring";
             s.reward.SetActive(reward);
@@ -430,7 +437,7 @@ namespace Untangle.Game
                 var target = coinPill.IconPos;
                 rt.DOMove(target, 0.6f).SetDelay(i * 0.06f).SetEase(Ease.InOutCubic).OnComplete(() => { Destroy(rt.gameObject); });
             }
-            DOVirtual.DelayedCall(0.6f, () => { Save.Data.coins += Economy.FirstWinCoins; Save.Commit(); coinPill.Bump(); Feedback.Play("coin"); });
+            DOVirtual.DelayedCall(0.6f, () => { Save.Data.coins += Economy.FirstWinCoins; Save.Commit(); coinPill.Bump(); Feedback.Play(Cue.Coin); });
         }
 
         static void Destroy(GameObject go) => UnityEngine.Object.Destroy(go);
@@ -463,7 +470,8 @@ namespace Untangle.Game
         void Lose()
         {
             if (finished) return;
-            Feedback.Play("lose"); Feedback.Haptic("error");
+            Feedback.Duck(true);
+            Feedback.Play(Cue.Lose); Feedback.Haptic("error");
             Tw.Shake(movesChip.rt, 5, 3, 0.3f);
             var s = app.OpenSheet(app.Prefabs.outOfMoves);
             s.mochi.DOLocalRotate(new Vector3(0, 0, -6), 0.6f).SetEase(Ease.OutCubic);

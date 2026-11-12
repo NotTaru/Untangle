@@ -15,7 +15,7 @@ namespace Untangle.Game
         public List<int> completed = new List<int>();
         public List<int> rewarded = new List<int>();
         public List<string> introsSeen = new List<string>();
-        public bool sound = true, music = false, vibration = true;
+        public bool sound = true, music = true, vibration = true;
         public bool unlockAll;
     }
 
@@ -68,34 +68,7 @@ namespace Untangle.Game
         public static bool IsDone(int id) => Data.completed.Contains(id);
     }
 
-    /// Sound and vibration hooks. Drop AudioClips named after each cue into Resources/Audio and they play automatically.
-    /// Haptics are logged only; plug in a vibration plugin (e.g. Nice Vibrations) inside Haptic().
-    public static class Feedback
-    {
-        static AudioSource source;
-        static readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { source = null; clips.Clear(); }
-
-        public static void Init(GameObject host) { source = host.AddComponent<AudioSource>(); source.playOnAwake = false; }
-
-        public static void Play(string cue, float volume = 1f)
-        {
-            if (!Save.Data.sound || source == null) return;
-            if (!clips.TryGetValue(cue, out var clip)) clips[cue] = clip = Resources.Load<AudioClip>("Audio/" + cue);
-            if (clip != null) source.PlayOneShot(clip, volume);
-        }
-
-        public static void Haptic(string kind)
-        {
-            if (!Save.Data.vibration) return;
-#if UNITY_ANDROID || UNITY_IOS
-            if (kind == "error" || kind == "success") Handheld.Vibrate();
-#endif
-        }
-
-        public static void Tap() => Play("tap", 0.6f);
-    }
+    // Feedback (sound, music, haptics) and the Cue list live in Feedback.cs
 
     /// Interstitial ads. Placeholder for now: shows a fake full-screen ad with a short countdown.
     /// To plug in a real SDK (LevelPlay, AdMob...), replace the body of ShowInterstitial and call onDone when the ad closes or fails.
@@ -110,6 +83,7 @@ namespace Untangle.Game
         {
             if (Showing || App.I == null) { onDone?.Invoke(); return; }
             Showing = true;
+            Feedback.Duck(true, mute: true);
             Debug.Log($"[Untangle] Ad (placeholder) · {placement}");
             var ad = UnityEngine.Object.Instantiate(App.I.Prefabs.adOverlay, App.I.Overlay);
             ad.name = "Ad · " + placement;
@@ -128,12 +102,13 @@ namespace Untangle.Game
                 {
                     if (root) UnityEngine.Object.Destroy(root);
                     Showing = false;
+                    Feedback.Duck(false);
                     onDone?.Invoke();
                 });
             }
             void TickDown()
             {
-                if (!root) { Showing = false; return; }
+                if (!root) { Showing = false; Feedback.Duck(false); return; }
                 if (left > 0) { ad.countdown.text = $"Closes in {Mathf.CeilToInt(left)}"; left -= 1f; DG.Tweening.DOVirtual.DelayedCall(1f, TickDown, true); return; }
                 ad.countdown.text = "";
                 ad.close.gameObject.SetActive(true);

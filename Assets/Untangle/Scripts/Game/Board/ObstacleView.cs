@@ -9,7 +9,8 @@ namespace Untangle.Game
     public class ObstacleView : MonoBehaviour
     {
         [SerializeField] Image img;
-        bool disturbed;
+        bool disturbed;   // what the art shows (a drag preview can change it)
+        bool reacted;     // the state Mochi last reacted to (committed moves only)
         RectTransform Rt => (RectTransform)transform;
         Vector2 home;
 
@@ -23,18 +24,25 @@ namespace Untangle.Game
         /// Preview while dragging: swap art only. Commit: twitch 6px, "!" and "mrrp?".
         public void SetDisturbed(bool d, bool react)
         {
-            if (d == disturbed) return;
-            disturbed = d;
-            img.sprite = Art.Get(d ? "obs_disturbed" : "obs_asleep");
-            if (!react) return;
+            if (d != disturbed)
+            {
+                disturbed = d;
+                img.sprite = Art.Get(d ? "obs_disturbed" : "obs_asleep");
+            }
+            // the drag preview already swapped the art, so react against the last committed state, not the art
+            if (!react || d == reacted) return;
+            reacted = d;
             transform.DOKill(); Rt.anchoredPosition = home;
             if (d)
             {
                 Tw.Anchor(Rt, home + new Vector2(0, 6), 0.08f).SetLoops(2, LoopType.Yoyo);
                 Tw.Shake(transform, 2, 3, 0.3f).SetDelay(0.16f);
-                Feedback.Play("mrrp"); Feedback.Haptic("light");
+                Feedback.Play(Cue.Mrrp); Feedback.Haptic("light");
             }
             else Tw.Pop(transform, 0.94f, 0.4f);
         }
+
+        /// A render without animation (build, fly-back) shows a committed state: no reaction owed for it.
+        public void Settle() => reacted = disturbed;
     }
 }

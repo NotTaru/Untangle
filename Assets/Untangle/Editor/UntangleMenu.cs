@@ -85,6 +85,32 @@ namespace Untangle.EditorTools
             Debug.Log("[Untangle] " + msg);
         }
 
+        /// Which sound cues and music tracks still have no clip, and which clips match no cue (a typo in the file name).
+        [MenuItem("Untangle/Audio/Report Missing Clips")]
+        static void ReportAudio()
+        {
+            var expected = new System.Collections.Generic.HashSet<string>();
+            var sb = new StringBuilder();
+            int missing = 0;
+            void Check(string path)
+            {
+                expected.Add(path);
+                if (Resources.Load<AudioClip>(path) != null) return;
+                missing++; sb.AppendLine("   missing   Resources/" + path);
+            }
+            foreach (var c in Untangle.Game.Cue.AllSfx) Check("Audio/" + c);
+            foreach (var m in Untangle.Game.Cue.AllMusic) Check("Audio/Music/" + m);
+            foreach (var clip in Resources.LoadAll<AudioClip>("Audio"))
+            {
+                string path = AssetDatabase.GetAssetPath(clip).Replace('\\', '/');
+                int i = path.IndexOf("/Resources/");
+                string key = i >= 0 ? System.IO.Path.ChangeExtension(path.Substring(i + "/Resources/".Length), null) : path;
+                if (!expected.Contains(key)) sb.AppendLine($"   unused    {path} (no cue has this name)");
+            }
+            int total = expected.Count;
+            Debug.Log($"[Untangle] Audio: {total - missing} of {total} clips present\n" + sb);
+        }
+
         [MenuItem("Untangle/Reimport Sprites")]
         static void Reimport() { AssetDatabase.ImportAsset("Assets/Untangle/Resources/Sprites", ImportAssetOptions.ImportRecursive | ImportAssetOptions.ForceUpdate); }
     }

@@ -146,7 +146,7 @@ namespace Untangle.Game
                 var style = solved ? WireStyle.Solved : e.wireRed[w] ? (blocked ? WireStyle.Blocked : WireStyle.Crossing) : WireStyle.Normal;
                 wires[w].SetStyle(style, animate, solved ? w * 0.06f : 0f);
             }
-            for (int o = 0; o < obstacles.Length; o++) obstacles[o].SetDisturbed(e.obstacleDisturbed[o], animate);
+            for (int o = 0; o < obstacles.Length; o++) { obstacles[o].SetDisturbed(e.obstacleDisturbed[o], animate); if (!animate) obstacles[o].Settle(); }
             UpdateThreads(s);
             UpdateMarkers(e, animate);
         }
@@ -190,22 +190,29 @@ namespace Untangle.Game
         void UpdateMarkers(Evaluation e, bool animate)
         {
             var keep = new HashSet<string>();
+            int added = 0;
             foreach (var c in e.crossPairs)
             {
                 string k = c.w1 + "x" + c.w2; keep.Add(k);
                 var pos = ToUI(c.p);
-                if (!markers.TryGetValue(k, out var m)) { m = NewMarker("crossing_marker", 16, pos, animate); markers[k] = m; }
+                if (!markers.TryGetValue(k, out var m)) { m = NewMarker("crossing_marker", 16, pos, animate); markers[k] = m; added++; }
                 else { m.rectTransform.anchoredPosition = pos; m.enabled = true; }
             }
             foreach (var b in e.blocked)
             {
                 string k = "b" + b.wire + "x" + b.obstacle; keep.Add(k);
                 var pos = ClosestOnSegment(wires[b.wire].A, wires[b.wire].B, ToUI(model.obstacles[b.obstacle].c));
-                if (!markers.TryGetValue(k, out var m)) { m = NewMarker("blocked_marker", 20, pos, animate); markers[k] = m; }
+                if (!markers.TryGetValue(k, out var m)) { m = NewMarker("blocked_marker", 20, pos, animate); markers[k] = m; added++; }
                 else { m.rectTransform.anchoredPosition = pos; m.enabled = true; }
             }
             var dead = new List<string>();
             foreach (var kv in markers) if (!keep.Contains(kv.Key)) dead.Add(kv.Key);
+            if (animate)
+            {
+                // one sound per move: the more crossings cleared at once, the higher the pling
+                if (dead.Count > 0) Feedback.Play(Cue.Uncross, 1f, 1f + 0.08f * Mathf.Min(dead.Count - 1, 5));
+                if (added > 0) DOVirtual.DelayedCall(0.18f, () => Feedback.Play(Cue.Cross, 0.7f));
+            }
             foreach (var k in dead)
             {
                 var m = markers[k]; markers.Remove(k);
@@ -254,12 +261,12 @@ namespace Untangle.Game
             host.OnYarnTouched(y.index);
             if (host.EraserMode) return;
             var s = host.State;
-            if (model.IsLocked(s, y.index)) { y.Wiggle(); Feedback.Play("bonk", 0.5f); return; }
-            if (model.IsAsleep(s, y.index)) { y.ShakeHead(); return; }
-            if (!model.CanMove(s, y.index)) { y.Wiggle(); return; }
+            if (model.IsLocked(s, y.index)) { y.Wiggle(); Feedback.Play(Cue.Bonk, 0.5f); return; }
+            if (model.IsAsleep(s, y.index)) { y.ShakeHead(); Feedback.Play(Cue.Bonk, 0.5f); return; }
+            if (!model.CanMove(s, y.index)) { y.Wiggle(); Feedback.Play(Cue.Bonk, 0.5f); return; }
             if (selected != y.index)
             {
-                y.Lift(true); Feedback.Play("boop", 0.6f); Feedback.Haptic("light");
+                y.Lift(true); Feedback.Play(Cue.Boop, 0.6f); Feedback.Haptic("light");
                 ShowOptions(y.index);   // Nov 4: every free slot says yes or no the moment a yarn is picked up
             }
         }
@@ -423,6 +430,7 @@ namespace Untangle.Game
                 if (best >= 0)
                 {
                     bool ok = hoverResult.ok;
+                    if (ok) Feedback.Play(Cue.Hover, 0.4f);
                     slots[best].SetLook(ok ? SlotView.Look.Target : SlotView.Look.Invalid);
                     if (hoverResult.partnerSlot >= 0) slots[hoverResult.partnerSlot].SetLook(ok ? SlotView.Look.Target : SlotView.Look.Invalid);
                     // No "5 → 2 crossings" bubble (Nov 3). Nov 4: the wires snap to the slot and show red + crossing dots
@@ -562,14 +570,14 @@ namespace Untangle.Game
                 y.SnapTo(SlotUI(slot));
                 if (r.partner >= 0) yarns[r.partner].SnapTo(SlotUI(r.partnerSlot));
                 FollowWires(0.2f);
-                Feedback.Play("pop"); Feedback.Haptic("medium");
+                Feedback.Play(Cue.Pop); Feedback.Haptic("medium");
                 host.CommitMove(r, false);
                 return;
             }
             // A2 invalid drop: slot shakes, yarn flies back, no move used. Nov 4: and the board says why.
             if (slot >= 0) slots[slot].Shake();
             if (r != null && r.partnerSlot >= 0 && r.partnerSlot < slots.Length) slots[r.partnerSlot].Shake();
-            Feedback.Play("bonk"); Feedback.Haptic("error");
+            Feedback.Play(Cue.Bonk); Feedback.Haptic("error");
             if (r != null)
             {
                 ExplainRefusal(r, slot, true);
@@ -605,7 +613,7 @@ namespace Untangle.Game
             var s = host.State;
             if (host.EraserMode) { host.OnEraserPick(y.index); return; }
             if (!model.CanMove(s, y.index)) return;
-            if (selected == y.index) { Deselect(); return; }
+            if (selected == y.index) { Deselect(); Feedback.Play(Cue.Putdown, 0.6f); return; }
             Deselect();
             selected = y.index;
             y.Lift(true, true);
@@ -620,7 +628,7 @@ namespace Untangle.Game
             var r = OptionAt(s, selected, slot);
             if (!r.ok)
             {
-                slots[slot].Shake(); Feedback.Play("bonk"); Feedback.Haptic("error");
+                slots[slot].Shake(); Feedback.Play(Cue.Bonk); Feedback.Haptic("error");
                 ExplainRefusal(r, slot, true);
                 host.OnMoveRefused(r);
                 return;
@@ -631,11 +639,15 @@ namespace Untangle.Game
             y.ArcTo(SlotUI(slot), 0.55f);
             if (r.partner >= 0) yarns[r.partner].ArcTo(SlotUI(r.partnerSlot), 0.55f);
             FollowWires(0.6f);
-            DOVirtual.DelayedCall(0.55f, () => { Feedback.Play("pop"); Feedback.Haptic("medium"); });
+            DOVirtual.DelayedCall(0.55f, () => { Feedback.Play(Cue.Pop); Feedback.Haptic("medium"); });
             host.CommitMove(r, true);
         }
 
-        public void OnPointerClick(PointerEventData e) { Deselect(); }
+        public void OnPointerClick(PointerEventData e)
+        {
+            if (selected >= 0) Feedback.Play(Cue.Putdown, 0.6f);
+            Deselect();
+        }
 
         public void Deselect(bool drop = true)
         {

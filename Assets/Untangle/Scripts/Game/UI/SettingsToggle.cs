@@ -22,7 +22,13 @@ namespace Untangle.Game
         void Awake()
         {
             Apply(Get(), false);
-            UI.Bind(button, () => { bool v = !Get(); Put(v); Save.Commit(); Apply(v, true); });
+            // not UI.Bind: the tap plays after the flip, so turning Sound on is heard and turning it off is silent
+            button.onClick.AddListener(() =>
+            {
+                bool v = !Get(); Put(v); Save.Commit(); Apply(v, true);
+                Feedback.Tap();
+                if (setting == Setting.Music) Feedback.RefreshMusic();
+            });
         }
 
         void Apply(bool on, bool anim)

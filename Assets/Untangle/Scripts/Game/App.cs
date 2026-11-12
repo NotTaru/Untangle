@@ -107,6 +107,10 @@ namespace Untangle.Game
             next.group.alpha = 1; next.root.anchoredPosition = Vector2.zero;
             next.group.blocksRaycasts = false;
             next.OnShow();
+            Feedback.Music(next == game ? Cue.MusicGame : Cue.MusicMenu);
+            Feedback.Duck(false);
+            if (prev != null && prev != next && (t == Transition.SlideFromRight || t == Transition.PushLeft || t == Transition.PushRight))
+                Feedback.Play(Cue.Swipe, 0.7f);
             float d = t == Transition.Fade ? 0.5f : 0.4f;
             void Done() { next.group.blocksRaycasts = true; if (prev != null && prev != next) { prev.OnHide(); prev.gameObject.SetActive(false); prev.root.anchoredPosition = Vector2.zero; prev.group.alpha = 1; } }
             if (t == Transition.None || prev == null || prev == next) { Done(); return; }
@@ -151,6 +155,7 @@ namespace Untangle.Game
             sheets.Add(sheet);
             content.OnOpen(this);
             sheet.PlayEnter();
+            Feedback.Play(Cue.SheetOpen, 0.7f);
             return content;
         }
 
@@ -161,6 +166,7 @@ namespace Untangle.Game
             sheets.Remove(h);
             void Kill() { if (h) Destroy(h.gameObject); h.onClosed?.Invoke(); }
             if (instant) { Kill(); return; }
+            Feedback.Play(Cue.SheetClose, 0.6f);
             h.PlayExit(Kill);
         }
 
@@ -173,6 +179,7 @@ namespace Untangle.Game
             if (toast != null) { toast.transform.DOKill(); Destroy(toast.gameObject); }
             toast = Instantiate(prefabs.toast, toasts);
             toast.Show(text, icon != null ? Art.Get(icon) : null, stay);
+            Feedback.Play(Cue.Toast, 0.6f);
         }
 
         // ------------------------------------------------------------ economy feedback
@@ -181,6 +188,7 @@ namespace Untangle.Game
         public void SpendFx(CurrencyPill pill, RectTransform target, int amount)
         {
             if (pill == null) return;
+            Feedback.Play(Cue.Spend);
             var icon = UI.Icon(overlay, "Spend", pill.diamond ? "icon_diamond" : "icon_coin", 22);
             var irt = icon.rectTransform;
             irt.position = pill.IconPos;

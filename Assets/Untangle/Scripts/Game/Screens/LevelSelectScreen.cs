@@ -101,7 +101,7 @@ namespace Untangle.Game
             seq.AppendInterval(0.4f);
             seq.AppendCallback(() => SetProgress(done, true));
             seq.AppendInterval(0.6f);
-            seq.AppendCallback(() => { Paint(from, TileState.Done); Tw.Pop(tiles[from].rt, 1.15f, 0.4f); });
+            seq.AppendCallback(() => { Paint(from, TileState.Done); Tw.Pop(tiles[from].rt, 1.15f, 0.4f); Feedback.Play(Cue.Pop); });
             if (next > 0)
             {
                 seq.AppendInterval(0.4f);
@@ -116,7 +116,7 @@ namespace Untangle.Game
                         .Append(lrt.DOMoveY(lrt.position.y - 120 * app.ScaleFactor, 0.5f).SetEase(Ease.InQuad))
                         .Join(lrt.DOLocalRotate(new Vector3(0, 0, 90), 0.5f)).Join(Tw.Fade(lockIcon, 0, 0.5f))
                         .OnComplete(() => Destroy(lrt.gameObject));
-                    Feedback.Play("unlock");
+                    Feedback.Play(Cue.Unlock);
                     Paint(next, TileState.Current);
                     rt.DOKill(); rt.localScale = Vector3.one * 0.7f;
                     rt.DOScale(1f, 0.35f).SetEase(Ease.OutBack).OnComplete(() => Paint(next, TileState.Current));
@@ -145,7 +145,7 @@ namespace Untangle.Game
             if (s == TileState.Done || s == TileState.Current) { app.StartLevel(id); return; }
             // A17: shake ±6px and tilt ±5°, toast
             DOTween.Sequence().Append(Tw.Shake(rt, 6, 3, 0.3f)).Join(rt.DOPunchRotation(new Vector3(0, 0, 5), 0.3f, 8));
-            Feedback.Haptic("error");
+            Feedback.Play(Cue.Bonk, 0.6f); Feedback.Haptic("error");
             app.Toast(s == TileState.Missing ? $"Level {id} isn't in this build yet" : $"Complete level {Levels.Current} first");
         }
     }
