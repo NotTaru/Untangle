@@ -52,14 +52,26 @@ namespace Untangle.Game
             n = Mathf.Max(0, n);
             if (n == owned && price.text.Length > 0) return;
             owned = n;
-            if (priceAlign == null) priceAlign = price.alignment;
+            var prt = price.rectTransform;
+            if (priceAlign == null) { priceAlign = price.alignment; restMin = prt.anchorMin; restMax = prt.anchorMax; restPivot = prt.pivot; restPos = prt.anchoredPosition; restSize = prt.sizeDelta; }
             badgeIcon.enabled = owned == 0;
             price.text = owned > 0 ? "×" + owned : cost.ToString();
-            // the Value box is centred on the badge: with the coin icon hidden, centre the text too
-            price.alignment = owned > 0 ? TextAlignmentOptions.Center : priceAlign.Value;
+            if (owned > 0)
+            {
+                // coin icon hidden: the "×N" spans the whole badge, centred
+                prt.anchorMin = Vector2.zero; prt.anchorMax = Vector2.one; prt.pivot = new Vector2(0.5f, 0.5f);
+                prt.offsetMin = prt.offsetMax = Vector2.zero;
+                price.alignment = TextAlignmentOptions.Center;
+            }
+            else
+            {
+                prt.anchorMin = restMin; prt.anchorMax = restMax; prt.pivot = restPivot; prt.anchoredPosition = restPos; prt.sizeDelta = restSize;
+                price.alignment = priceAlign.Value;
+            }
             Set(state);
         }
         TextAlignmentOptions? priceAlign;
+        Vector2 restMin, restMax, restPivot, restPos, restSize;
 
         public void Shake() { Tw.Shake(rt, 6, 3, 0.3f); Feedback.Haptic("error"); }
     }

@@ -13,6 +13,7 @@ The game only knows a few small hooks (Module 3). If a meta module breaks or is 
 | 3 | Game hooks | `Scripts/Game/Hooks` + small edits in the game | game (`Assembly-CSharp`) |
 | 4 | Meta runtime | `Scripts/Meta/Runtime` + `Editor/Meta/MetaDebugMenu.cs` | `Assembly-CSharp` (namespace `Untangle.Meta`) |
 | 5 | Meta widgets | `Scripts/Meta/UI` (widgets + `MetaUI.cs`), `Prefabs/Widgets/Meta`, 8 icons in `Resources/Sprites` | `Assembly-CSharp` |
+| 6 | Meta screens + Home rail | `Scripts/Meta/UI` (screens, rail, registry), `Prefabs/Screens/{Shop,Quests,Awards}`, Home.prefab, Main.unity | `Assembly-CSharp` |
 
 ---
 
@@ -179,3 +180,43 @@ calls Hold, so game pills behave as before.
 - Colours of states are set in the scripts' `Set` methods (Figma variants); layout and sizes are in the prefabs.
 - A **new reward type** needs an icon in `MetaArt.RewardIcon`.
 - Changing `MetaMotion` curves changes every meta animation that uses them (rail slide, dots, tier slide).
+
+---
+
+## 6 · Meta screens and the Home rail
+
+**Owns:** 30 · Home side rail, 31 · Shop, 32 · Quests, 33 · Achievements (Awards), and motion A29-A33.
+
+| File | What |
+|---|---|
+| `UI/MetaScreen.cs` | Shared frame: Level Select header (coin + diamond pills, title, Back), ScrollRect + Content (Vertical Layout Group 24/24/6/48, spacing 20), rise-in of rows, redraw on `MetaService.Changed`, Back = Home (push right). |
+| `UI/ShopScreen.cs` + `MetaShopCatalog.cs` | Starter Pack (24h timer from the first visit, hidden when bought or expired), Remove ads, tool packs, Tool box, free coins (rewarded video, 3/day), coin packs for diamonds (A31), diamond packs. Prices from the Figma rules note, all in `MetaShopCatalog`. |
+| `UI/QuestsScreen.cs` | Reset timer, 7-day login tiles + Claim button, today's 3 quests, daily chest (A32). |
+| `UI/AwardsScreen.cs` | Unlocked/points header, filters All/Ready/Done, sections Ready to claim / In progress / Done, claim burst and tier slide (A33). |
+| `UI/MetaRail.cs` | On Home.prefab ("Side rail"): three Rail Buttons with counts, A29 slide-in, dot pop, pulse + wiggle, Mochi bob. |
+| `UI/MetaScreens.cs` | On "Untangle App" in Main.unity: inits the three screens (children of Canvas/SafeArea/Column, inactive) and opens them with `App.Show(…, PushLeft)`. |
+
+**Edits to existing game assets (additions only):**
+- **Home.prefab**: new "Side rail" object; the Hero board and Mochi shrink to 80% and move (Figma 30) so the rail fits.
+  `HomeScreen.cs` is unchanged and doesn't know about the rail.
+- **Main.unity**: Shop, Quests, Awards prefab instances under Column; `MetaScreens` component on Untangle App.
+- **ToolButton.cs** (Module 3 fix): the "×N" owned count now fills and centres in the badge.
+- Header layout follows the game's current header (pills left, title + Back right), not the older Figma header.
+
+**Linked to:**
+- **Module 4** (`MetaService.Model` for every value, `MetaService.Changed` to redraw, `RefreshDay` on open).
+- **Module 5** widgets (instances inside the screens; edit the widget prefab to change all of them).
+- **Game**: `App.Show` / `App.Home` (navigation), `CurrencyPill` (header pills), `PillButton` (Button Secondary/Mint),
+  `Shop.NeedCoins` / `Shop.OpenDiamonds` (the existing "need more" sheets when a soft-currency price can't be paid),
+  `AdService.ShowRewarded` (free coins), `Economy.DiamondPacks` (diamond prices), `Levels.Current`.
+
+**If you change it:**
+- **Layout** lives in the prefabs (`Prefabs/Screens/Shop|Quests|Awards`, Home's "Side rail"): edit in Prefab Mode. Rows are
+  children of `Scroll area/Content`, each with a `LayoutElement` height and a `Body` child (the part that animates).
+  Lists (quests, achievement sections) set their row height from the cards at runtime.
+- **Motion timings** are fields on each screen/rail component (A29: `MetaRail`; A30: `ShopScreen`; A33: `AwardsScreen`; rise-in: `MetaScreen`).
+- **Prices / pack contents**: `MetaShopCatalog.cs` (diamond packs: `Economy.DiamondPacks` in the game).
+- **Quests, achievements, login rewards**: the Google Sheet (Module 2), not these files.
+- **Removing the meta screens**: delete the three instances + `MetaScreens` from Main.unity and the "Side rail" from Home.prefab;
+  the game runs as before (owned tools and no-ads stay off because Module 4 is what plugs them in).
+- If meta can't start, the rail hides itself and the screens stay closed.
