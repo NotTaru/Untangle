@@ -78,7 +78,8 @@ move limit, and errors/warnings: unsolvable, wire through a yarn (closer than 22
 
 ## Placeholders in this milestone
 - Shop packs show a toast — no IAP. Ads, daily rewards, themes: not built.
-- Sound: drop clips named `tap, boop, pop, bonk, mrrp, tear, unlock, click, yawn, rewind, chime, poof, win, lose, coin` into `Resources/Audio`.
+- Sound: every cue in `Cue` has a first-pass clip in `Resources/Audio` (music in `Resources/Audio/Music`).
+  Sources and licenses: [AUDIO_CREDITS.md](AUDIO_CREDITS.md). To swap a sound, replace the file, keeping the cue name.
 - Haptics: `Feedback.Haptic()` uses `Handheld.Vibrate` for errors/success only; swap in Nice Vibrations later.
 - Sprites are uncompressed singles; move them into an ASTC Sprite Atlas before release.
 
