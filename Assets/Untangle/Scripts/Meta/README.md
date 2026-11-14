@@ -12,6 +12,7 @@ The game only knows a few small hooks (Module 3). If a meta module breaks or is 
 | 2 | Meta data + importer | `Resources/Meta/*.json` + `Editor/Meta` | data files; `Untangle.Meta.Editor` (editor only) |
 | 3 | Game hooks | `Scripts/Game/Hooks` + small edits in the game | game (`Assembly-CSharp`) |
 | 4 | Meta runtime | `Scripts/Meta/Runtime` + `Editor/Meta/MetaDebugMenu.cs` | `Assembly-CSharp` (namespace `Untangle.Meta`) |
+| 5 | Meta widgets | `Scripts/Meta/UI` (widgets + `MetaUI.cs`), `Prefabs/Widgets/Meta`, 8 icons in `Resources/Sprites` | `Assembly-CSharp` |
 
 ---
 
@@ -142,3 +143,39 @@ meta bug can't stop a move, a win or an ad. All hooks reset on play (domain relo
   To start over on a device: *Untangle > Debug > Reset Meta Data* (editor) or bump `MetaFiles.SaveKey`.
 - **Debug > Reset Save Data** (game) resets coins and levels, not meta. Use both to start a fully fresh player.
 - **Rewards go straight into the game save** (`Save.Commit`), so the coin/diamond pills update everywhere at once.
+
+---
+
+## 5 · Meta widgets (Figma Block / Meta)
+
+**Owns:** the six new widget prefabs, their scripts, the shared motion/flight helpers and the 8 new icons.
+
+| Prefab (`Prefabs/Widgets/Meta`) | Script | Figma |
+|---|---|---|
+| Rail Button | `RailButton` (count dot: `SetCount`) | 58 round badge, 2px border, 4px drop, red dot |
+| Reward Chip | `RewardChip` (`Set(Reward)`; tools show "×N") | cream chip, icon 18 + amount |
+| Price Pill | `PricePill` (`Set(Kind, text)`: Money, Coin, Diamond, Free, Claim, Claimed, Locked) | 38 tall, r16, min 76, press 0.9 |
+| Progress Bar | `MetaProgressBar` (`Set(fraction, animate)`) | locked track, mint value |
+| Day Tile | `DayTile` (`Set(day, LoginRow, DayStatus)`) | Claimed / Today / Upcoming; day 7 = gift |
+| Goal Card | `GoalCard` (`SetQuest`, `SetAchievement`) | quest tile or medal + 3 stars, text, chip, pill |
+
+`MetaUI.cs`: `MetaColors` (Figma colours the game palette lacks), `MetaArt` (reward icons, "×N"), `MetaMotion`
+(Figma's own spring/bouncy curves, rise-in of rows), `RewardFlight` (5-6 icons fly to a pill), `SpendFlash` (A31 pill dip and "-N").
+
+Icons `icon_home, shop, quests, trophy, gift, calendar, star, noads` are rasterized from the Figma SVGs at 72px
+(24pt at 3x, transparent; the Figma PNG export put them on white). Same importer settings as the other sprites.
+
+**Edit to an existing game widget (additive):** `CurrencyPill.Hold()` / `Release()`: while held, the pill keeps the old
+number; Release shows the new one with a 1.14 bump (the "swap on arrival" of the reward-flight rule). Nothing in the game
+calls Hold, so game pills behave as before.
+
+**Linked to:**
+- **Module 1** for the data types (`Reward`, `QuestView`, `AchievementView`, `LoginRow`, `DayStatus`).
+- **Game UI kit** (`UI`, `Tw`, `Palette`, `Art`, `Fonts`, `PressScale`, `Feedback`, `App.Overlay` for flights).
+- Used by Module 6 (screens and rail). The widgets themselves read nothing from `MetaService`.
+
+**If you change it:**
+- Edit the **prefabs** in Prefab Mode: every card, pill and chip in the meta screens is an instance, so a change shows everywhere.
+- Colours of states are set in the scripts' `Set` methods (Figma variants); layout and sizes are in the prefabs.
+- A **new reward type** needs an icon in `MetaArt.RewardIcon`.
+- Changing `MetaMotion` curves changes every meta animation that uses them (rail slide, dots, tier slide).

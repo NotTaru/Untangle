@@ -26,7 +26,18 @@ namespace Untangle.Game
 
         void OnEnable() { Awake(); Refresh(false); }
         void OnDestroy() => Save.Changed -= OnChanged;
-        void OnChanged() => Refresh(false);
+        void OnChanged() { if (holds == 0) Refresh(false); }
+
+        int holds;
+        /// Keeps showing the old number while a reward is flying in (meta reward flights). Release shows the new one.
+        public void Hold() => holds++;
+        public void Release()
+        {
+            holds = Mathf.Max(0, holds - 1);
+            if (holds > 0) return;
+            Refresh(false);
+            Tw.Pop(transform, 1.14f, 0.3f);
+        }
 
         public void Refresh(bool animate)
         {
