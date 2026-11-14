@@ -77,9 +77,26 @@ namespace Untangle.Game
         public static bool Showing { get; private set; }
         public const float PlaceholderSeconds = 3f;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => Showing = false;
+        static void ResetStatics() { Showing = false; SkipInterstitials = null; }
+
+        /// Optional switch (Remove ads): when it returns true, interstitials are skipped and onDone runs at once.
+        /// Not set = ads play as before.
+        public static Func<bool> SkipInterstitials;
 
         public static void ShowInterstitial(string placement, Action onDone)
+        {
+            bool skip = false;
+            try { skip = SkipInterstitials != null && SkipInterstitials(); }
+            catch (Exception e) { Debug.LogException(e); }
+            if (skip) { Debug.Log($"[Untangle] Ad skipped (no ads) · {placement}"); onDone?.Invoke(); return; }
+            Show(placement, onDone);
+        }
+
+        /// Rewarded video the player chose to watch (e.g. free coins). Remove ads doesn't skip it.
+        /// Placeholder: same fake ad as the interstitial; onDone runs when it closes.
+        public static void ShowRewarded(string placement, Action onDone) => Show(placement, onDone);
+
+        static void Show(string placement, Action onDone)
         {
             if (Showing || App.I == null) { onDone?.Invoke(); return; }
             Showing = true;

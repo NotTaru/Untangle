@@ -10,6 +10,7 @@ The game only knows a few small hooks (Module 3). If a meta module breaks or is 
 |---|---|---|---|
 | 1 | Meta rules | `Scripts/Meta/Rules` + `Tests/Meta` | `Untangle.Meta.Rules` (no Unity code), `Untangle.Meta.Tests` |
 | 2 | Meta data + importer | `Resources/Meta/*.json` + `Editor/Meta` | data files; `Untangle.Meta.Editor` (editor only) |
+| 3 | Game hooks | `Scripts/Game/Hooks` + small edits in the game | game (`Assembly-CSharp`) |
 
 ---
 
@@ -72,3 +73,39 @@ The game only knows a few small hooks (Module 3). If a meta module breaks or is 
 - **Renaming a tab**: update `Tabs` in `MetaImporter.cs`.
 - Editing the **JSON by hand** works too; run *Validate Meta Data* afterwards. The next pull overwrites hand edits.
 - A broken data file never stops the game: rows that fail the checks are skipped and logged, the rest still load.
+
+---
+
+## 3 · Game hooks (the only meta-related code inside the game)
+
+**Owns:** the doors the game opens to add-on systems. The game raises facts and asks two optional questions;
+it never names Meta. With nothing plugged in, the game behaves exactly as before.
+
+| Hook | File | What the game does with it |
+|---|---|---|
+| `GameSignals.AttemptStarted(level)` | `Game/Hooks/GameHooks.cs` | Raised when a level loads and when it restarts (Pause > Restart, Retry). |
+| `GameSignals.MoveCommitted(level, coveredCushion)` | same | Raised after every committed move. `coveredCushion` = a Mochi cushion that was clear before the move now has a wire on it (the "mrrp?" moment). |
+| `GameSignals.ToolUsed(tool)` | same | Raised after Undo, Hint or Eraser is used, paid or owned. |
+| `GameSignals.LevelWon(info)` / `LevelLost(level)` | same | Raised on win (level, start crossings, move limit, moves left/used, cushions, first clear) and on out of moves. |
+| `ToolWallet` | same | Asked "how many Undo/Hint/Eraser does the player own?" and "use one". No provider = 0 owned. |
+| `AdService.SkipInterstitials` | `Game/Services.cs` | Asked before the retry ad. Not set = the ad plays. |
+| `AdService.ShowRewarded(placement, onDone)` | `Game/Services.cs` | A video the player chose (free coins). Same placeholder ad; never skipped by "no ads". |
+
+**Edits to existing game files (all additive):**
+- `GameScreen.cs`: raises the signals above; `Pay(ToolKind…)` uses an owned tool before charging; "can afford" counts owned tools
+  (toolbar, Eraser button, Undo on Out of moves); the erase toast says "Yarn erased" when an owned Eraser was used.
+- `ToolButton.cs`: `SetOwned(n)` shows "×N" in the price badge (coin colour, no coin icon). With 0 it shows the price as before.
+- `Services.cs` (`AdService`): the two ad hooks above.
+
+**Safety:** every signal and question is wrapped: a listener that throws is logged (`Debug.LogException`) and skipped, so a
+meta bug can't stop a move, a win or an ad. All hooks reset on play (domain reload is off).
+
+**Linked to:**
+- **Module 4** subscribes to the signals and plugs in `ToolWallet` and `SkipInterstitials`. Nothing else uses them yet;
+  analytics can listen to the same signals later without touching the game again.
+
+**If you change it:**
+- **Renaming or removing a signal** breaks every listener (compile error in Module 4). Add new signals instead of changing old ones.
+- **Moving a Raise call** (for example raising `LevelWon` before `Save.Commit`) changes when quests/achievements count, not how the game plays.
+- **`CoveredClearCushion`** is the definition of "woke Mochi" (rule A). Changing it changes the *Shh, Mochi's asleep* achievement and nothing else.
+- **Tool prices** stay in `Economy` (game). Owned tools are always used first; to change that order, edit `GameScreen.Pay(ToolKind…)`.

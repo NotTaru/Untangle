@@ -16,6 +16,8 @@ namespace Untangle.Game
         [SerializeField] CanvasGroup group;
         public State state;
         public int cost { get; private set; }
+        /// Tools owned from Shop packs. When > 0 the badge shows "×N" instead of the price (Figma Rules note).
+        public int owned { get; private set; }
 
         public RectTransform rt => (RectTransform)transform;
 
@@ -39,9 +41,25 @@ namespace Untangle.Game
             badgeBorder.color = !poor && diamond ? Palette.Diamond : Color.white;
             badgeIcon.sprite = Art.Get(poor ? "icon_lock" : diamond ? "icon_diamond" : "icon_coin");
             price.color = poor ? Palette.TextSoft : Palette.Text;
+            if (owned > 0) { badge.color = Palette.Coin; badgeBorder.color = Color.white; price.color = Palette.Text; }
             label.color = new Color(Palette.Text.r, Palette.Text.g, Palette.Text.b, poor || s == State.Disabled ? 0.5f : 1f);
             group.alpha = s == State.Disabled ? 0.5f : 1f;
         }
+
+        /// Owned count from ToolWallet. 0 = show the price exactly as before.
+        public void SetOwned(int n)
+        {
+            n = Mathf.Max(0, n);
+            if (n == owned && price.text.Length > 0) return;
+            owned = n;
+            if (priceAlign == null) priceAlign = price.alignment;
+            badgeIcon.enabled = owned == 0;
+            price.text = owned > 0 ? "×" + owned : cost.ToString();
+            // the Value box is centred on the badge: with the coin icon hidden, centre the text too
+            price.alignment = owned > 0 ? TextAlignmentOptions.Center : priceAlign.Value;
+            Set(state);
+        }
+        TextAlignmentOptions? priceAlign;
 
         public void Shake() { Tw.Shake(rt, 6, 3, 0.3f); Feedback.Haptic("error"); }
     }

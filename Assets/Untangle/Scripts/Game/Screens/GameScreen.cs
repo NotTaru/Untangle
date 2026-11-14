@@ -18,6 +18,7 @@ namespace Untangle.Game
         Evaluation eval;
         int moveLimit, movesLeft, movesUsed, hintsUsed, optimal;
         int startCrossings, shownCrossings = -1;
+        int attemptCrossings;   // real crossing count when the attempt started (startCrossings is clamped to 1 for the bar)
         bool busy, finished, eraserMode;
         int eraserPick = -1;
         float levelTime;   // seconds in this attempt (keeps running while Pause/other sheets are open); reset on load and retry
@@ -70,9 +71,10 @@ namespace Untangle.Game
             eraserBanner.gameObject.SetActive(false);
             eraserConfirm.gameObject.SetActive(false);
             Save.Changed += RefreshTools;
+            ToolWallet.Changed += RefreshTools;
         }
 
-        void OnDestroy() => Save.Changed -= RefreshTools;
+        void OnDestroy() { Save.Changed -= RefreshTools; ToolWallet.Changed -= RefreshTools; }
 
         void FitBoard()
         {
@@ -102,11 +104,13 @@ namespace Untangle.Game
             board.Build(model, state);
             eval = model.Evaluate(state);
             startCrossings = Mathf.Max(1, eval.crossings); shownCrossings = -1;
+            attemptCrossings = eval.crossings;
             SetEraser(false, false);
             SetHintText(null);
             UpdateHud(false);
             FitBoard();
             Feedback.Duck(false);
+            GameSignals.RaiseAttemptStarted(id);
         }
 
         public override void OnShow()
@@ -163,9 +167,12 @@ namespace Untangle.Game
                 undoBtn.Set(ToolButton.State.Disabled); hintBtn.Set(ToolButton.State.Disabled); eraserBtn.Set(ToolButton.State.Active);
                 return;
             }
-            undoBtn.Set(Save.Data.coins < Economy.UndoCost ? ToolButton.State.Unaffordable : history.Count == 0 ? ToolButton.State.Disabled : ToolButton.State.Default);
-            hintBtn.Set(Save.Data.coins < Economy.HintCost ? ToolButton.State.Unaffordable : ToolButton.State.Default);
-            eraserBtn.Set(Save.Data.diamonds < Economy.EraserCost ? ToolButton.State.Unaffordable : ToolButton.State.Default);
+            undoBtn.SetOwned(ToolWallet.Count(ToolKind.Undo));
+            hintBtn.SetOwned(ToolWallet.Count(ToolKind.Hint));
+            eraserBtn.SetOwned(ToolWallet.Count(ToolKind.Eraser));
+            undoBtn.Set(!CanAfford(ToolKind.Undo) ? ToolButton.State.Unaffordable : history.Count == 0 ? ToolButton.State.Disabled : ToolButton.State.Default);
+            hintBtn.Set(!CanAfford(ToolKind.Hint) ? ToolButton.State.Unaffordable : ToolButton.State.Default);
+            eraserBtn.Set(!CanAfford(ToolKind.Eraser) ? ToolButton.State.Unaffordable : ToolButton.State.Default);
         }
 
         public void SetHintText(string text)
@@ -201,9 +208,11 @@ namespace Untangle.Game
             movesUsed++;
             if (moveLimit >= 0) movesLeft--;
             busy = true;
+            var coveredBefore = eval.obstacleDisturbed;
             DOVirtual.DelayedCall(tapped ? 0.55f : 0.18f, () =>
             {
                 eval = model.Evaluate(state);
+                GameSignals.RaiseMoveCommitted(data.id, CoveredClearCushion(coveredBefore, eval.obstacleDisturbed));
                 board.Render(state, eval, true);
                 foreach (int u in r.unlockedYarns) { board.Fx.Sparkles(board.Yarn(u).home, Palette.Pink, 6, 26f); Feedback.Play(Cue.Unlock); }
                 if (r.pressedSwitch >= 0) Feedback.Play(Cue.Click);
@@ -214,6 +223,14 @@ namespace Untangle.Game
             });
         }
 
+        /// True when a cushion that was clear before the move has a wire on it now (Mochi wakes up: "mrrp?").
+        static bool CoveredClearCushion(bool[] before, bool[] after)
+        {
+            if (before == null || after == null) return false;
+            for (int o = 0; o < after.Length && o < before.Length; o++) if (after[o] && !before[o]) return true;
+            return false;
+        }
+
         void AfterMove()
         {
             if (eval.crossings == 0) { Win(); return; }
@@ -221,6 +238,21 @@ namespace Untangle.Game
         }
 
         // ================================================================= tools
+
+        int CostOf(ToolKind t) => t == ToolKind.Undo ? Economy.UndoCost : t == ToolKind.Hint ? Economy.HintCost : Economy.EraserCost;
+        static bool PaysDiamonds(ToolKind t) => t == ToolKind.Eraser;
+
+        /// Owned tools (Shop packs) count as affordable.
+        bool CanAfford(ToolKind t) =>
+            ToolWallet.Count(t) > 0 || (PaysDiamonds(t) ? Save.Data.diamonds : Save.Data.coins) >= CostOf(t);
+
+        /// Uses an owned tool if there is one, otherwise charges coins/diamonds. usedOwned tells which happened.
+        bool Pay(ToolKind tool, ToolButton btn, string what, out bool usedOwned)
+        {
+            usedOwned = ToolWallet.TryUse(tool);
+            if (usedOwned) { Tw.Pop(btn.rt, 1.12f, 0.25f); RefreshTools(); return true; }
+            return Pay(PaysDiamonds(tool), CostOf(tool), btn, what);
+        }
 
         bool Pay(bool diamond, int cost, ToolButton btn, string what)
         {
@@ -240,7 +272,8 @@ namespace Untangle.Game
         {
             if (busy || eraserMode) return;
             if (history.Count == 0) { app.Toast("Nothing to undo yet"); return; }
-            if (!free && !Pay(false, Economy.UndoCost, undoBtn, "Undo")) return;
+            if (!free && !Pay(ToolKind.Undo, undoBtn, "Undo", out _)) return;
+            GameSignals.RaiseToolUsed(ToolKind.Undo);
             board.Deselect(); board.ClearHint();
             var snap = history[history.Count - 1];
             history.RemoveAt(history.Count - 1);
@@ -273,8 +306,9 @@ namespace Untangle.Game
                 app.Toast(history.Count > 0 ? "No way out from here. Try Undo or Restart." : "No hint available");
                 return;
             }
-            if (!Pay(false, Economy.HintCost, hintBtn, "Hint")) return;
+            if (!Pay(ToolKind.Hint, hintBtn, "Hint", out _)) return;
             hintsUsed++;
+            GameSignals.RaiseToolUsed(ToolKind.Hint);
             var m = sol.path[0];
             var r = model.TryMove(state, m.yarn, m.slot);
             Feedback.Play(Cue.Chime);
@@ -285,7 +319,7 @@ namespace Untangle.Game
         {
             if (busy || finished) return;
             if (eraserMode) { SetEraser(false); return; }
-            if (Save.Data.diamonds < Economy.EraserCost)
+            if (!CanAfford(ToolKind.Eraser))
             {
                 eraserBtn.Shake(); diamondPill.Bump(); Feedback.Play(Cue.Bonk, 0.6f);
                 DOVirtual.DelayedCall(0.25f, () => Shop.OpenDiamonds("Eraser", Economy.EraserCost));
@@ -333,7 +367,8 @@ namespace Untangle.Game
         void ConfirmErase()
         {
             if (eraserPick < 0) return;
-            if (!Pay(true, Economy.EraserCost, eraserBtn, "Eraser")) return;
+            if (!Pay(ToolKind.Eraser, eraserBtn, "Eraser", out bool ownedEraser)) return;
+            GameSignals.RaiseToolUsed(ToolKind.Eraser);
             int y = eraserPick;
             var next = model.Erase(state, y);
             var yv = board.Yarn(y);
@@ -353,7 +388,8 @@ namespace Untangle.Game
                 board.Render(state, eval, true);
                 UpdateHud(true);
                 busy = false;
-                app.Toast("Yarn erased · -" + Economy.EraserCost, "icon_diamond");
+                if (ownedEraser) app.Toast("Yarn erased", "icon_eraser");
+                else app.Toast("Yarn erased · -" + Economy.EraserCost, "icon_diamond");
                 if (eval.crossings == 0) Win();   // allowed: the player paid for it
             });
         }
@@ -385,8 +421,10 @@ namespace Untangle.Game
                 eval = model.Evaluate(state);
                 board.Build(model, state);   // reset faces, slots, threads cleanly
                 shownCrossings = -1;          // no "+N" flyout for a restart
+                attemptCrossings = eval.crossings;
                 UpdateHud(true);
                 busy = false;
+                GameSignals.RaiseAttemptStarted(data.id);
             });
         }
 
@@ -403,6 +441,11 @@ namespace Untangle.Game
             if (!Save.Data.completed.Contains(data.id)) Save.Data.completed.Add(data.id);
             if (first) { Save.Data.rewarded.Add(data.id); }
             Save.Commit();
+            GameSignals.RaiseLevelWon(new LevelWinInfo
+            {
+                level = data.id, startCrossings = attemptCrossings, moveLimit = moveLimit, movesLeft = movesLeft,
+                movesUsed = movesUsed, obstacles = model.obstacles.Length, firstClear = first,
+            });
             DOVirtual.DelayedCall(0.9f, () => { busy = false; ShowWin(first); });
         }
 
@@ -472,6 +515,7 @@ namespace Untangle.Game
             if (finished) return;
             Feedback.Duck(true);
             Feedback.Play(Cue.Lose); Feedback.Haptic("error");
+            GameSignals.RaiseLevelLost(data.id);
             Tw.Shake(movesChip.rt, 5, 3, 0.3f);
             var s = app.OpenSheet(app.Prefabs.outOfMoves);
             s.mochi.DOLocalRotate(new Vector3(0, 0, -6), 0.6f).SetEase(Ease.OutCubic);
@@ -489,7 +533,7 @@ namespace Untangle.Game
             if (s.Closing) return;   // second tap while the sheet is already closing
             if (history.Count == 0) { app.Toast("Nothing to undo · try Retry"); return; }
             // not enough coins: open the coin sheet on top and keep Out of Moves underneath
-            if (Save.Data.coins < Economy.UndoCost) { Shop.NeedCoins("Undo", Economy.UndoCost); return; }
+            if (!CanAfford(ToolKind.Undo)) { Shop.NeedCoins("Undo", Economy.UndoCost); return; }
             s.onDismiss = null; s.Close();
             Undo(false);
         }
