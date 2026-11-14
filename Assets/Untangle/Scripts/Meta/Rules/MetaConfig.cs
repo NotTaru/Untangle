@@ -12,4 +12,13 @@ namespace Untangle.Meta
         /// winsWithMovesLeft counts a win with at least this many moves left.
         public const int MovesLeftForBonus = 2;
     }
+
+    /// The JSON data files: Assets/Untangle/Resources/<name>.json, written by Untangle > Meta > Import.
+    /// Each matches one tab of the sheet.
+    public static class MetaFiles
+    {
+        public const string Achievements = "Meta/achievements", Quests = "Meta/quests", Login = "Meta/login";
+        public const string Folder = "Assets/Untangle/Resources/Meta";
+        public static string Path(string name) => "Assets/Untangle/Resources/" + name + ".json";
+    }
 }

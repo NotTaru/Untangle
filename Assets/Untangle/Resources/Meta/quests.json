@@ -1,0 +1,70 @@
+{
+    "rows": [
+        {
+            "id": "solve_3",
+            "title": "Solve 3 levels",
+            "icon": "paw",
+            "stat": "levelsSolved",
+            "rewardType": "coins",
+            "target": 3,
+            "rewardAmount": 60,
+            "weight": 3,
+            "minLevel": 1
+        },
+        {
+            "id": "no_undo",
+            "title": "Win a level without Undo",
+            "icon": "undo",
+            "stat": "winsWithoutUndo",
+            "rewardType": "coins",
+            "target": 1,
+            "rewardAmount": 40,
+            "weight": 2,
+            "minLevel": 1
+        },
+        {
+            "id": "clear_15",
+            "title": "Clear 15 crossings",
+            "icon": "star",
+            "stat": "crossingsCleared",
+            "rewardType": "diamonds",
+            "target": 15,
+            "rewardAmount": 3,
+            "weight": 2,
+            "minLevel": 1
+        },
+        {
+            "id": "use_hint",
+            "title": "Use a Hint",
+            "icon": "hint",
+            "stat": "hintsUsed",
+            "rewardType": "coins",
+            "target": 1,
+            "rewardAmount": 30,
+            "weight": 1,
+            "minLevel": 1
+        },
+        {
+            "id": "moves_left",
+            "title": "Win with 2+ moves left",
+            "icon": "check",
+            "stat": "winsWithMovesLeft",
+            "rewardType": "coins",
+            "target": 1,
+            "rewardAmount": 40,
+            "weight": 2,
+            "minLevel": 1
+        },
+        {
+            "id": "mochi_1",
+            "title": "Solve a Mochi level",
+            "icon": "paw",
+            "stat": "mochiLevelsSolved",
+            "rewardType": "coins",
+            "target": 1,
+            "rewardAmount": 50,
+            "weight": 1,
+            "minLevel": 18
+        }
+    ]
+}

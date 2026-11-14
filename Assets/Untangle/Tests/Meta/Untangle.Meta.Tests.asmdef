@@ -3,6 +3,7 @@
     "rootNamespace": "Untangle.Meta.Tests",
     "references": [
         "Untangle.Meta.Rules",
+        "Untangle.Meta.Editor",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

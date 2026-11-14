@@ -9,6 +9,7 @@ The game only knows a few small hooks (Module 3). If a meta module breaks or is 
 | # | Module | Folder | Assembly |
 |---|---|---|---|
 | 1 | Meta rules | `Scripts/Meta/Rules` + `Tests/Meta` | `Untangle.Meta.Rules` (no Unity code), `Untangle.Meta.Tests` |
+| 2 | Meta data + importer | `Resources/Meta/*.json` + `Editor/Meta` | data files; `Untangle.Meta.Editor` (editor only) |
 
 ---
 
@@ -36,3 +37,38 @@ The game only knows a few small hooks (Module 3). If a meta module breaks or is 
 - Changing a **rule** (reset time, streak, chest reward) only changes meta behaviour. Run the tests (*Window > General > Test Runner > EditMode > Untangle.Meta.Tests*).
 - A new field in **MetaState** needs a default value. Never rename or remove a field: old saves would lose that data.
 - The game itself is not affected by anything in this module.
+
+---
+
+## 2 · Meta data + importer
+
+**Owns:** the three data files and the tools that write them from the Google Sheet.
+
+| Path | What |
+|---|---|
+| `Resources/Meta/achievements.json` | Achievements tab, one object per row (tier). |
+| `Resources/Meta/quests.json` | Quests tab, the daily pool. |
+| `Resources/Meta/login.json` | Login tab, days 1-7. |
+| `Editor/Meta/MetaImporter.cs` | Menu **Untangle > Meta**: *Pull From Google Sheet*, *Import CSV Files...*, *Validate Meta Data*. |
+| `Editor/Meta/MetaSheetLink.txt` | The sheet link used by *Pull From Google Sheet*. Paste another link here to use a different sheet. |
+
+**How the sheet gets into the game:**
+1. Edit the sheet (Final Project: tabs Achievements, Quests, Login; Reference lists the allowed values).
+2. In Unity: **Untangle > Meta > Pull From Google Sheet**. It downloads each tab as CSV (the sheet must be shared as *Anyone with the link can view*).
+   Without sharing: *File > Download > CSV* for each tab into one folder, then **Import CSV Files...**.
+3. The importer maps columns to fields **by header name** (column order doesn't matter, extra columns are ignored),
+   runs the same checks as the game (`CatalogValidator`), and writes the JSON **only if every tab passes**.
+   Problems are listed in the Console by tab and sheet row; nothing is half-written.
+4. Commit the changed JSON files. The game reads them at start (Module 4).
+
+**Linked to:**
+- **Module 1:** uses the row classes, `Catalog.Build`/`CatalogValidator` for checks and `MetaFiles` for the paths.
+- **The game:** none. The editor assembly references only `Untangle.Meta.Rules`, and editor code never ships in a build.
+- **Google:** only when you run *Pull From Google Sheet* (a read-only CSV download of the sheet).
+
+**If you change it:**
+- Editing **sheet values** (rewards, targets, titles, new rows): pull again. Only the meta screens change.
+- **Renaming a column** in the sheet: the importer reports it as missing and writes nothing. Rename the field in Module 1 too.
+- **Renaming a tab**: update `Tabs` in `MetaImporter.cs`.
+- Editing the **JSON by hand** works too; run *Validate Meta Data* afterwards. The next pull overwrites hand edits.
+- A broken data file never stops the game: rows that fail the checks are skipped and logged, the rest still load.
