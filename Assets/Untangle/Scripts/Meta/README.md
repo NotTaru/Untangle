@@ -11,6 +11,7 @@ The game only knows a few small hooks (Module 3). If a meta module breaks or is 
 | 1 | Meta rules | `Scripts/Meta/Rules` + `Tests/Meta` | `Untangle.Meta.Rules` (no Unity code), `Untangle.Meta.Tests` |
 | 2 | Meta data + importer | `Resources/Meta/*.json` + `Editor/Meta` | data files; `Untangle.Meta.Editor` (editor only) |
 | 3 | Game hooks | `Scripts/Game/Hooks` + small edits in the game | game (`Assembly-CSharp`) |
+| 4 | Meta runtime | `Scripts/Meta/Runtime` + `Editor/Meta/MetaDebugMenu.cs` | `Assembly-CSharp` (namespace `Untangle.Meta`) |
 
 ---
 
@@ -109,3 +110,35 @@ meta bug can't stop a move, a win or an ad. All hooks reset on play (domain relo
 - **Moving a Raise call** (for example raising `LevelWon` before `Save.Commit`) changes when quests/achievements count, not how the game plays.
 - **`CoveredClearCushion`** is the definition of "woke Mochi" (rule A). Changing it changes the *Shh, Mochi's asleep* achievement and nothing else.
 - **Tool prices** stay in `Economy` (game). Owned tools are always used first; to change that order, edit `GameScreen.Pay(ToolKind…)`.
+
+---
+
+## 4 · Meta runtime (service, save, wallet)
+
+**Owns:** starting meta when the game starts, its save, and the wiring between the rules (Module 1) and the game hooks (Module 3).
+
+| File | What |
+|---|---|
+| `Runtime/MetaService.cs` | Boots before the first scene: loads data and save, builds `MetaModel`, subscribes to `GameSignals`, plugs in `ToolWallet` and `AdService.SkipInterstitials`. UI reads `MetaService.Model` and listens to `MetaService.Changed`. |
+| `Runtime/MetaStorage.cs` | `MetaSave` (PlayerPrefs key `untangle.meta.v1`), `MetaData` (reads `Resources/Meta/*.json`), `GameWallet` (coins/diamonds in the game save). |
+| `Editor/Meta/MetaDebugMenu.cs` | **Untangle > Debug > Reset Meta Data** and **Log Meta Save**. |
+
+**How a win becomes quest/achievement progress:**
+`GameScreen.Win()` → `GameSignals.LevelWon` → `MetaService.OnLevelWon` adds what the attempt tracker saw
+(Undo used, Hint used, Mochi woken, from `AttemptStarted` / `ToolUsed` / `MoveCommitted`) → `MetaModel.RecordWin` →
+`Changed` → saved to `untangle.meta.v1` → `MetaService.Changed` → meta UI redraws.
+
+**Linked to:**
+- **Module 1** (rules) and **Module 2** (data files, read with `Resources.Load`).
+- **Module 3** (hooks): listens to every `GameSignals` event; provides `ToolWallet` and `SkipInterstitials`.
+- **The game save** (`Save.Data`), read and written in two places only: `GameWallet` (coins/diamonds for rewards and shop prices)
+  and the one-time seed of `Save.Data.completed` into `levelsSolved`. Nothing else in the game save is read or changed.
+- **`Levels.Current`** (game): the player's next level, used for the quest `minLevel` filter.
+
+**If you change it:**
+- **Boot fails** (bad data, exception): Console says "Meta progression is off for this session", `MetaService.Available` is false,
+  the meta UI hides, the hooks keep their defaults: no owned tools, ads play, the game is unchanged.
+- **Save format:** new `MetaState` fields need defaults; renaming/removing a field loses that data in existing saves.
+  To start over on a device: *Untangle > Debug > Reset Meta Data* (editor) or bump `MetaFiles.SaveKey`.
+- **Debug > Reset Save Data** (game) resets coins and levels, not meta. Use both to start a fully fresh player.
+- **Rewards go straight into the game save** (`Save.Commit`), so the coin/diamond pills update everywhere at once.

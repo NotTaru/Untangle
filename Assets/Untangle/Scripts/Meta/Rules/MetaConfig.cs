@@ -19,6 +19,8 @@ namespace Untangle.Meta
     {
         public const string Achievements = "Meta/achievements", Quests = "Meta/quests", Login = "Meta/login";
         public const string Folder = "Assets/Untangle/Resources/Meta";
+        /// PlayerPrefs key of the meta save (MetaState as JSON). The game save uses its own key and is never touched.
+        public const string SaveKey = "untangle.meta.v1";
         public static string Path(string name) => "Assets/Untangle/Resources/" + name + ".json";
     }
 }
