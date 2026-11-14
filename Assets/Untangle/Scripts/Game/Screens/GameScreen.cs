@@ -567,7 +567,15 @@ namespace Untangle.Game
             // Restart from Pause follows the same 2:15 ad rule as Out of moves. busy blocks the board during the sheet's exit.
             var sheet = s.Sheet;
             s.restart.Bind(() => { if (sheet.Closing) return; sheet.Close(); busy = true; DOVirtual.DelayedCall(0.3f, () => RestartWithAdCheck("restart_from_pause")); });
-            s.levelSelect.Bind(() => app.Show(app.LevelSelect, Transition.PushRight));
+            // A34 · Pause › Home: the sheet drops out, then gameplay pushes right while Home slides in from the left.
+            // Progress isn't saved, no retry ad, the level timer resets. A second tap while closing is ignored.
+            s.levelSelect.Bind(() =>
+            {
+                if (sheet.Closing) return;
+                busy = true; levelTime = 0;
+                sheet.Close();
+                DOVirtual.DelayedCall(0.3f, () => { busy = false; app.Show(app.Home, Transition.PushRight); });
+            });
         }
     }
 }

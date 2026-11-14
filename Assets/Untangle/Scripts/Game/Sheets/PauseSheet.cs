@@ -8,6 +8,7 @@ namespace Untangle.Game
     {
         public TMP_Text line;
         public RectTransform mochi;
+        /// levelSelect is the "Home" button since the meta update (field name kept so the prefab reference stays).
         public PillButton resume, restart, levelSelect;
         public override void OnOpen(App a)
         {

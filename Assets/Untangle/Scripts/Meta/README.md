@@ -14,6 +14,7 @@ The game only knows a few small hooks (Module 3). If a meta module breaks or is 
 | 4 | Meta runtime | `Scripts/Meta/Runtime` + `Editor/Meta/MetaDebugMenu.cs` | `Assembly-CSharp` (namespace `Untangle.Meta`) |
 | 5 | Meta widgets | `Scripts/Meta/UI` (widgets + `MetaUI.cs`), `Prefabs/Widgets/Meta`, 8 icons in `Resources/Sprites` | `Assembly-CSharp` |
 | 6 | Meta screens + Home rail | `Scripts/Meta/UI` (screens, rail, registry), `Prefabs/Screens/{Shop,Quests,Awards}`, Home.prefab, Main.unity | `Assembly-CSharp` |
+| 7 | Pause › Home | `Game/Screens/GameScreen.cs` (OpenPause), `Prefabs/Sheets/Pause.prefab` | game |
 
 ---
 
@@ -220,3 +221,20 @@ calls Hold, so game pills behave as before.
 - **Removing the meta screens**: delete the three instances + `MetaScreens` from Main.unity and the "Side rail" from Home.prefab;
   the game runs as before (owned tools and no-ads stay off because Module 4 is what plugs them in).
 - If meta can't start, the rail hides itself and the screens stay closed.
+
+---
+
+## 7 · Pause › Home (A34)
+
+**Owns:** the Pause sheet's third button, which used to open Level select and now goes Home (Figma rules note, A34).
+
+- `Pause.prefab`: the button label (and object name) is "Home". The `PauseSheet.levelSelect` field keeps its name so the
+  prefab reference isn't lost.
+- `GameScreen.OpenPause`: tap Home → the sheet drops out (its normal exit) → after 0.3s gameplay pushes right and Home
+  slides in from the left. Level progress isn't saved, no retry ad plays, the level timer resets. All existing guards stay:
+  Pause can't open while a move resolves, out of moves or during an ad; a second tap while the sheet closes is ignored.
+
+**Linked to:** the game only (`App.Show`, `SheetView.Close`). No meta code; this is a game flow change from the Figma note.
+
+**If you change it:** to send players to Level select again, change `app.Home` back to `app.LevelSelect` in
+`GameScreen.OpenPause` and the label in Pause.prefab. Nothing else depends on it.

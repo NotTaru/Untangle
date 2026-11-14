@@ -988,7 +988,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 2705402518841916659, guid: c71ee2390cc000c4ebda352fd5177419, type: 3}
       propertyPath: m_Name
-      value: Level select
+      value: Home
       objectReference: {fileID: 0}
     - target: {fileID: 5885031366449832078, guid: c71ee2390cc000c4ebda352fd5177419, type: 3}
       propertyPath: m_Pivot.x
@@ -1072,7 +1072,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6011610866239065957, guid: c71ee2390cc000c4ebda352fd5177419, type: 3}
       propertyPath: m_text
-      value: Level select
+      value: Home
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
