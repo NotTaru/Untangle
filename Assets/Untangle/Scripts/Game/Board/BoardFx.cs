@@ -40,6 +40,33 @@ namespace Untangle.Game
             }
         }
 
+        // A12 "Grumpy -> Calm": angles in screen degrees (0 = right, 90 = down), alternating stagger order.
+        static readonly float[] burstAng = { -105, -45, 15, 75, 135, 195 };
+        static readonly float[] burstSize = { 10, 7, 9, 7, 10, 7 };
+        static readonly float[] burstDist = { 26, 22, 27, 23, 26, 22 };
+        static readonly int[] burstOrder = { 0, 3, 1, 4, 2, 5 };
+
+        /// A12: a yarn was just freed. Six gold stars burst from its edge, grow then shrink, spin and fade over 450ms, 25ms apart.
+        public void FreedBurst(Vector2 pos)
+        {
+            for (int k = 0; k < burstAng.Length; k++)
+            {
+                float a = burstAng[k] * Mathf.Deg2Rad;
+                var dir = new Vector2(Mathf.Cos(a), -Mathf.Sin(a));
+                var p = Bit("ui_sparkle", Palette.Coin, pos + dir * 12f, burstSize[k]);
+                var c = p.color; c.a = 0; p.color = c;
+                var rt = p.rectTransform; rt.localScale = Vector3.zero;
+                DOTween.Sequence().SetTarget(rt).SetDelay(burstOrder[k] * 0.025f)
+                    .Insert(0f, Tw.Anchor(rt, pos + dir * burstDist[k], 0.45f).SetEase(Ease.OutCubic))
+                    .Insert(0f, rt.DOLocalRotate(new Vector3(0, 0, -90), 0.45f).SetEase(Ease.OutCubic))
+                    .Insert(0f, rt.DOScale(1.3f, 0.15f).SetEase(Ease.OutCubic))
+                    .Insert(0.15f, rt.DOScale(0.5f, 0.3f).SetEase(Ease.InOutSine))
+                    .Insert(0f, Tw.Fade(p, 1f, 0.05f).SetEase(Ease.OutCubic))
+                    .Insert(0.28f, Tw.Fade(p, 0f, 0.17f).SetEase(Ease.InQuad))
+                    .OnComplete(() => Destroy(p.gameObject));
+            }
+        }
+
         public void YarnBits(Vector2 pos, Color c)
         {
             for (int k = 0; k < 8; k++)

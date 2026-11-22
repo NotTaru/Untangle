@@ -55,6 +55,7 @@ namespace Untangle.Game
             var s = DOTween.Sequence().SetTarget(brt).SetDelay(delay);
             s.Append(Tw.SquashPop(brt, Swap));
             if (f == Face.Grumpy) DOVirtual.DelayedCall(delay + 0.1f, () => { if (board != null) board.Fx.Puffs(Rt.anchoredPosition + new Vector2(0, 26)); });
+            if (old == Face.Grumpy && f == Face.Default) DOVirtual.DelayedCall(delay + 0.1f, () => { if (board != null) board.Fx.FreedBurst(Rt.anchoredPosition); });
             if (f == Face.Solved) s.Join(Tw.Anchor(brt, new Vector2(0, 8), 0.15f).SetEase(Ease.OutQuad).SetLoops(2, LoopType.Yoyo));
             UpdatePout();
         }
