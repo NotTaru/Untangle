@@ -4,8 +4,8 @@ using UnityEngine;
 
 namespace Untangle.Game
 {
-    /// Every sound in the game. A cue plays the clip at Resources/Audio/<cue> (any format Unity imports);
-    /// music tracks live in Resources/Audio/Music/<track>. A missing file is skipped silently.
+    /// Every sound in the game. Each cue is a slot in the Sound Library (Resources/SoundLibrary.asset):
+    /// drag a clip into the slot to set it; an empty slot is skipped silently.
     /// Untangle > Audio > Report Missing Clips lists what is still to supply.
     public static class Cue
     {
@@ -63,14 +63,14 @@ namespace Untangle.Game
         static AudioSource music, musicOld;   // music = the track playing (or fading in); musicOld = fading out
         static string track;
         static float duck = 1f;
-        static readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
+        static SoundLibrary library;
         static readonly Dictionary<string, float> lastPlayed = new Dictionary<string, float>();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
             voices = null; nextVoice = 0; music = musicOld = null; track = null; duck = 1f;
-            clips.Clear(); lastPlayed.Clear();
+            library = null; lastPlayed.Clear();
         }
 
         public static void Init(GameObject host)
@@ -79,6 +79,8 @@ namespace Untangle.Game
             for (int i = 0; i < Voices; i++) voices[i] = NewSource(host, false);
             music = NewSource(host, true);
             musicOld = NewSource(host, true);
+            library = Resources.Load<SoundLibrary>(SoundLibrary.ResourcePath);
+            if (library == null) Debug.LogWarning("[Untangle] No Resources/SoundLibrary asset: the game will be silent. Create one with Untangle > Audio > Fill Library From Resources.");
         }
 
         static AudioSource NewSource(GameObject host, bool loop)
@@ -89,25 +91,18 @@ namespace Untangle.Game
             return s;
         }
 
-        static AudioClip Clip(string path)
-        {
-            if (!clips.TryGetValue(path, out var c)) clips[path] = c = Resources.Load<AudioClip>(path);
-            return c;
-        }
-
         // ------------------------------------------------------------ sound effects
 
         static float Cooldown(string cue) => cue == Cue.Hover ? 0.08f : 0.05f;
-        static bool Varied(string cue) => cue == Cue.Tap || cue == Cue.Pop || cue == Cue.Boop || cue == Cue.Hover || cue == Cue.Putdown;
 
-        /// Plays a cue once. The same cue can't restart within ~50 ms, so a loop of events reads as one sound.
+        /// Plays a cue once at (call volume x slot volume). The same cue can't restart within ~50 ms, so a loop of events reads as one sound.
         public static void Play(string cue, float volume = 1f, float pitch = 1f)
         {
-            if (!Save.Data.sound || voices == null) return;
+            if (!Save.Data.sound || voices == null || library == null) return;
             float now = Time.unscaledTime;
             if (lastPlayed.TryGetValue(cue, out var last) && now - last < Cooldown(cue)) return;
-            var clip = Clip("Audio/" + cue);
-            if (clip == null) return;
+            var sound = library.Get(cue);
+            if (sound == null || sound.clip == null) return;
             lastPlayed[cue] = now;
 
             // a free voice if there is one, else the oldest
@@ -120,9 +115,9 @@ namespace Untangle.Game
             if (s == null) s = voices[nextVoice];
             nextVoice = (System.Array.IndexOf(voices, s) + 1) % voices.Length;
 
-            s.clip = clip;
-            s.volume = volume;
-            s.pitch = pitch * (Varied(cue) ? Random.Range(0.96f, 1.04f) : 1f);
+            s.clip = sound.clip;
+            s.volume = volume * sound.volume;
+            s.pitch = pitch * (sound.varyPitch ? Random.Range(0.96f, 1.04f) : 1f);
             s.Play();
         }
 
@@ -152,7 +147,7 @@ namespace Untangle.Game
         public static void RefreshMusic()
         {
             if (music == null) return;
-            var clip = Save.Data.music && track != null ? Clip("Audio/Music/" + track) : null;
+            var clip = Save.Data.music && track != null && library != null ? library.Music(track) : null;
             if (clip != null && music.clip == clip && music.isPlaying) { FadeTo(music, MusicTarget, CrossFade); return; }
 
             // the current track becomes the old one and fades out; the other source takes the new track

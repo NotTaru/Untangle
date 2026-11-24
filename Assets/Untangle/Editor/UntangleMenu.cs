@@ -85,30 +85,62 @@ namespace Untangle.EditorTools
             Debug.Log("[Untangle] " + msg);
         }
 
-        /// Which sound cues and music tracks still have no clip, and which clips match no cue (a typo in the file name).
+        const string SoundLibraryAsset = "Assets/Untangle/Resources/" + Untangle.Game.SoundLibrary.ResourcePath + ".asset";
+
+        static Untangle.Game.SoundLibrary LoadOrCreateSoundLibrary()
+        {
+            var lib = AssetDatabase.LoadAssetAtPath<Untangle.Game.SoundLibrary>(SoundLibraryAsset);
+            if (lib != null) return lib;
+            lib = ScriptableObject.CreateInstance<Untangle.Game.SoundLibrary>();
+            AssetDatabase.CreateAsset(lib, SoundLibraryAsset);
+            return lib;
+        }
+
+        /// Creates the Sound Library if needed and fills its empty slots from Resources/Audio/<cue> and Resources/Audio/Music/<track>.
+        /// Slots that already have a clip are left alone.
+        [MenuItem("Untangle/Audio/Fill Library From Resources")]
+        static void FillSoundLibrary()
+        {
+            var lib = LoadOrCreateSoundLibrary();
+            int filled = 0;
+            foreach (var kv in lib.Sfx)
+            {
+                if (kv.Value.clip != null) continue;
+                var clip = Resources.Load<AudioClip>("Audio/" + kv.Key);
+                if (clip != null) { kv.Value.clip = clip; filled++; }
+            }
+            foreach (var m in Untangle.Game.Cue.AllMusic)
+            {
+                if (lib.Music(m) != null) continue;
+                var clip = Resources.Load<AudioClip>("Audio/Music/" + m);
+                if (clip != null) { lib.SetMusic(m, clip); filled++; }
+            }
+            EditorUtility.SetDirty(lib);
+            AssetDatabase.SaveAssets();
+            Selection.activeObject = lib;
+            Debug.Log($"[Untangle] Sound Library: filled {filled} empty slot(s) from Resources/Audio ({SoundLibraryAsset})");
+        }
+
+        /// Which Sound Library slots are still empty, and which clips under Resources/Audio no slot uses.
         [MenuItem("Untangle/Audio/Report Missing Clips")]
         static void ReportAudio()
         {
-            var expected = new System.Collections.Generic.HashSet<string>();
+            var lib = AssetDatabase.LoadAssetAtPath<Untangle.Game.SoundLibrary>(SoundLibraryAsset);
+            if (lib == null) { Debug.LogWarning($"[Untangle] Audio: no Sound Library at {SoundLibraryAsset}. Run Untangle > Audio > Fill Library From Resources."); return; }
+            var used = new System.Collections.Generic.HashSet<AudioClip>();
             var sb = new StringBuilder();
-            int missing = 0;
-            void Check(string path)
+            int missing = 0, total = 0;
+            void Check(string name, AudioClip clip)
             {
-                expected.Add(path);
-                if (Resources.Load<AudioClip>(path) != null) return;
-                missing++; sb.AppendLine("   missing   Resources/" + path);
+                total++;
+                if (clip != null) { used.Add(clip); return; }
+                missing++; sb.AppendLine("   empty     " + name);
             }
-            foreach (var c in Untangle.Game.Cue.AllSfx) Check("Audio/" + c);
-            foreach (var m in Untangle.Game.Cue.AllMusic) Check("Audio/Music/" + m);
+            foreach (var kv in lib.Sfx) Check(kv.Key, kv.Value.clip);
+            foreach (var m in Untangle.Game.Cue.AllMusic) Check("music: " + m, lib.Music(m));
             foreach (var clip in Resources.LoadAll<AudioClip>("Audio"))
-            {
-                string path = AssetDatabase.GetAssetPath(clip).Replace('\\', '/');
-                int i = path.IndexOf("/Resources/");
-                string key = i >= 0 ? System.IO.Path.ChangeExtension(path.Substring(i + "/Resources/".Length), null) : path;
-                if (!expected.Contains(key)) sb.AppendLine($"   unused    {path} (no cue has this name)");
-            }
-            int total = expected.Count;
-            Debug.Log($"[Untangle] Audio: {total - missing} of {total} clips present\n" + sb);
+                if (!used.Contains(clip)) sb.AppendLine($"   unused    {AssetDatabase.GetAssetPath(clip)}");
+            Debug.Log($"[Untangle] Audio: {total - missing} of {total} slots filled\n" + sb, lib);
         }
 
         [MenuItem("Untangle/Reimport Sprites")]
