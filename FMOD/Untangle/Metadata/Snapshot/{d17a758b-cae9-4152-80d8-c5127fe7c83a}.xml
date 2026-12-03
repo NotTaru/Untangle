@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="Snapshot" id="{d17a758b-cae9-4152-80d8-c5127fe7c83a}">
+		<property name="name">
+			<value>Mute</value>
+		</property>
+		<relationship name="mixer">
+			<destination>{51776018-1171-46c2-b4f2-5e322db0dae9}</destination>
+		</relationship>
+		<relationship name="automatableProperties">
+			<destination>{d588be06-98d4-4673-aa3e-cbc1c9880ebc}</destination>
+		</relationship>
+		<relationship name="markerTracks">
+			<destination>{bdafa7ea-c3f1-4914-b44c-3fb3a69a2796}</destination>
+		</relationship>
+		<relationship name="timeline">
+			<destination>{0d0a70db-ca33-4419-8fcb-e7526b772177}</destination>
+		</relationship>
+		<relationship name="snapshotMasterTrack">
+			<destination>{282011f1-961b-4a85-a3c8-7ed344286464}</destination>
+		</relationship>
+		<relationship name="snapshotProperties">
+			<destination>{4cb9727e-9e74-4020-ace1-7780999a24ba}</destination>
+		</relationship>
+		<relationship name="snapshotTracks">
+			<destination>{be06aad1-450b-4164-b3fa-fb79b796306d}</destination>
+		</relationship>
+	</object>
+	<object class="EventAutomatableProperties" id="{d588be06-98d4-4673-aa3e-cbc1c9880ebc}">
+		<relationship name="modulators">
+			<destination>{5a41d78a-323a-4085-a1af-490ab8c6d7ef}</destination>
+		</relationship>
+	</object>
+	<object class="MarkerTrack" id="{bdafa7ea-c3f1-4914-b44c-3fb3a69a2796}" />
+	<object class="Timeline" id="{0d0a70db-ca33-4419-8fcb-e7526b772177}" />
+	<object class="SnapshotMasterTrack" id="{282011f1-961b-4a85-a3c8-7ed344286464}" />
+	<object class="SnapshotProperty" id="{4cb9727e-9e74-4020-ace1-7780999a24ba}">
+		<property name="propertyName">
+			<value>volume</value>
+		</property>
+		<property name="value">
+			<value>-80</value>
+		</property>
+		<relationship name="automatableObject">
+			<destination>{1fed0f1c-66fe-4769-b868-3fd65a675adc}</destination>
+		</relationship>
+	</object>
+	<object class="SnapshotTrack" id="{be06aad1-450b-4164-b3fa-fb79b796306d}">
+		<relationship name="mixerStrip">
+			<destination>{1fed0f1c-66fe-4769-b868-3fd65a675adc}</destination>
+		</relationship>
+	</object>
+	<object class="ADSRModulator" id="{5a41d78a-323a-4085-a1af-490ab8c6d7ef}">
+		<property name="nameOfPropertyBeingModulated">
+			<value>snapshotIntensity</value>
+		</property>
+		<property name="attackTime">
+			<value>200</value>
+		</property>
+		<property name="peakValue">
+			<value>100</value>
+		</property>
+		<property name="sustainValue">
+			<value>100</value>
+		</property>
+		<property name="releaseTime">
+			<value>200</value>
+		</property>
+	</object>
+</objects>
