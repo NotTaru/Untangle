@@ -190,28 +190,28 @@ namespace Untangle.Game
         void UpdateMarkers(Evaluation e, bool animate)
         {
             var keep = new HashSet<string>();
-            int added = 0;
+            var added = new List<string>();
             foreach (var c in e.crossPairs)
             {
                 string k = c.w1 + "x" + c.w2; keep.Add(k);
                 var pos = ToUI(c.p);
-                if (!markers.TryGetValue(k, out var m)) { m = NewMarker("crossing_marker", 16, pos, animate); markers[k] = m; added++; }
+                if (!markers.TryGetValue(k, out var m)) { m = NewMarker("crossing_marker", 16, pos, animate); markers[k] = m; added.Add(k); }
                 else { m.rectTransform.anchoredPosition = pos; m.enabled = true; }
             }
             foreach (var b in e.blocked)
             {
                 string k = "b" + b.wire + "x" + b.obstacle; keep.Add(k);
                 var pos = ClosestOnSegment(wires[b.wire].A, wires[b.wire].B, ToUI(model.obstacles[b.obstacle].c));
-                if (!markers.TryGetValue(k, out var m)) { m = NewMarker("blocked_marker", 20, pos, animate); markers[k] = m; added++; }
+                if (!markers.TryGetValue(k, out var m)) { m = NewMarker("blocked_marker", 20, pos, animate); markers[k] = m; added.Add(k); }
                 else { m.rectTransform.anchoredPosition = pos; m.enabled = true; }
             }
             var dead = new List<string>();
             foreach (var kv in markers) if (!keep.Contains(kv.Key)) dead.Add(kv.Key);
             if (animate)
             {
-                // one sound per move: the more crossings cleared at once, the higher the pling
-                if (dead.Count > 0) Feedback.Play(Cue.Uncross, 1f, 1f + 0.08f * Mathf.Min(dead.Count - 1, 5));
-                if (added > 0) DOVirtual.DelayedCall(0.18f, () => Feedback.Play(Cue.Cross, 0.7f));
+                // one sound per move, from where the markers are: the more crossings cleared at once, the higher the pling (FMOD Combo parameter)
+                if (dead.Count > 0) Feedback.PlayCombo(Cue.Uncross, dead.Count - 1, MarkersCentre(dead));
+                if (added.Count > 0) { var at = MarkersCentre(added); DOVirtual.DelayedCall(0.18f, () => Feedback.Play(Cue.Cross, 0.7f, at: at)); }
             }
             foreach (var k in dead)
             {
@@ -222,6 +222,14 @@ namespace Untangle.Game
                 DOTween.Sequence().Append(m.rectTransform.DOScale(0.2f, 0.18f).SetEase(Ease.InBack)).Join(Tw.Fade(m, 0f, 0.18f))
                     .OnComplete(() => Destroy(m.gameObject));
             }
+        }
+
+        /// The middle of some markers, as a UI world position (where their sound comes from).
+        Vector3 MarkersCentre(List<string> keys)
+        {
+            var sum = Vector3.zero;
+            foreach (var k in keys) sum += markers[k].rectTransform.position;
+            return sum / keys.Count;
         }
 
         Image NewMarker(string sprite, float size, Vector2 pos, bool animate)
@@ -266,7 +274,7 @@ namespace Untangle.Game
             if (!model.CanMove(s, y.index)) { y.Wiggle(); Feedback.Play(Cue.Bonk, 0.5f); return; }
             if (selected != y.index)
             {
-                y.Lift(true); Feedback.Play(Cue.Boop, 0.6f); Feedback.Haptic("light");
+                y.Lift(true); Feedback.Play(Cue.Boop, 0.6f, at: y.transform.position); Feedback.Haptic("light");
                 ShowOptions(y.index);   // Nov 4: every free slot says yes or no the moment a yarn is picked up
             }
         }
@@ -430,7 +438,7 @@ namespace Untangle.Game
                 if (best >= 0)
                 {
                     bool ok = hoverResult.ok;
-                    if (ok) Feedback.Play(Cue.Hover, 0.4f);
+                    if (ok) Feedback.Play(Cue.Hover, 0.4f, at: slots[best].transform.position);
                     slots[best].SetLook(ok ? SlotView.Look.Target : SlotView.Look.Invalid);
                     if (hoverResult.partnerSlot >= 0) slots[hoverResult.partnerSlot].SetLook(ok ? SlotView.Look.Target : SlotView.Look.Invalid);
                     // No "5 → 2 crossings" bubble (Nov 3). Nov 4: the wires snap to the slot and show red + crossing dots
@@ -570,7 +578,7 @@ namespace Untangle.Game
                 y.SnapTo(SlotUI(slot));
                 if (r.partner >= 0) yarns[r.partner].SnapTo(SlotUI(r.partnerSlot));
                 FollowWires(0.2f);
-                Feedback.Play(Cue.Pop); Feedback.Haptic("medium");
+                Feedback.Play(Cue.Pop, at: slots[slot].transform.position); Feedback.Haptic("medium");
                 host.CommitMove(r, false);
                 return;
             }
@@ -613,7 +621,7 @@ namespace Untangle.Game
             var s = host.State;
             if (host.EraserMode) { host.OnEraserPick(y.index); return; }
             if (!model.CanMove(s, y.index)) return;
-            if (selected == y.index) { Deselect(); Feedback.Play(Cue.Putdown, 0.6f); return; }
+            if (selected == y.index) { Deselect(); Feedback.Play(Cue.Putdown, 0.6f, at: y.transform.position); return; }
             Deselect();
             selected = y.index;
             y.Lift(true, true);
@@ -639,13 +647,13 @@ namespace Untangle.Game
             y.ArcTo(SlotUI(slot), 0.55f);
             if (r.partner >= 0) yarns[r.partner].ArcTo(SlotUI(r.partnerSlot), 0.55f);
             FollowWires(0.6f);
-            DOVirtual.DelayedCall(0.55f, () => { Feedback.Play(Cue.Pop); Feedback.Haptic("medium"); });
+            DOVirtual.DelayedCall(0.55f, () => { Feedback.Play(Cue.Pop, at: slots[slot].transform.position); Feedback.Haptic("medium"); });
             host.CommitMove(r, true);
         }
 
         public void OnPointerClick(PointerEventData e)
         {
-            if (selected >= 0) Feedback.Play(Cue.Putdown, 0.6f);
+            if (selected >= 0) Feedback.Play(Cue.Putdown, 0.6f, at: yarns[selected].transform.position);
             Deselect();
         }
 

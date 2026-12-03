@@ -53,7 +53,7 @@ namespace Untangle.Game
             I = this;
             Application.targetFrameRate = 60;
             DOTween.Init(false, true, LogBehaviour.ErrorsOnly).SetCapacity(500, 100);
-            Feedback.Init(gameObject);
+            Feedback.Init();
             ApplySafeArea();
 
             foreach (ScreenBase s in new ScreenBase[] { home, levelSelect, howTo, game })

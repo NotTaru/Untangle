@@ -37,7 +37,7 @@ namespace Untangle.Game
             {
                 Tw.Anchor(Rt, home + new Vector2(0, 6), 0.08f).SetLoops(2, LoopType.Yoyo);
                 Tw.Shake(transform, 2, 3, 0.3f).SetDelay(0.16f);
-                Feedback.Play(Cue.Mrrp); Feedback.Haptic("light");
+                Feedback.Play(Cue.Mrrp, at: transform.position); Feedback.Haptic("light");
             }
             else Tw.Pop(transform, 0.94f, 0.4f);
         }

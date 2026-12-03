@@ -214,9 +214,9 @@ namespace Untangle.Game
                 eval = model.Evaluate(state);
                 GameSignals.RaiseMoveCommitted(data.id, CoveredClearCushion(coveredBefore, eval.obstacleDisturbed));
                 board.Render(state, eval, true);
-                foreach (int u in r.unlockedYarns) { board.Fx.Sparkles(board.Yarn(u).home, Palette.Pink, 6, 26f); Feedback.Play(Cue.Unlock); }
-                if (r.pressedSwitch >= 0) Feedback.Play(Cue.Click);
-                if (r.fellAsleep.Count > 0) Feedback.Play(Cue.Yawn);
+                foreach (int u in r.unlockedYarns) { board.Fx.Sparkles(board.Yarn(u).home, Palette.Pink, 6, 26f); Feedback.Play(Cue.Unlock, at: board.Yarn(u).transform.position); }
+                if (r.pressedSwitch >= 0) Feedback.Play(Cue.Click, at: board.Slot(r.pressedSwitch).transform.position);
+                if (r.fellAsleep.Count > 0) Feedback.Play(Cue.Yawn, at: board.Yarn(r.fellAsleep[0]).transform.position);
                 UpdateHud(true);
                 busy = false;
                 AfterMove();
@@ -372,7 +372,7 @@ namespace Untangle.Game
             int y = eraserPick;
             var next = model.Erase(state, y);
             var yv = board.Yarn(y);
-            Feedback.Play(Cue.Poof);
+            Feedback.Play(Cue.Poof, at: yv.transform.position);
             board.HideTooltip();
             yv.SetEraserTarget(false);
             board.Fx.YarnBits(yv.home, Palette.Hex(ColorHex(model.yarnColor[y])));

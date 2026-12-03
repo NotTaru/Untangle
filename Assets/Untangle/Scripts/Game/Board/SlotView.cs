@@ -82,7 +82,7 @@ namespace Untangle.Game
             s.AppendCallback(() => img.sprite = Art.Get("thin_cracking"));
             s.Append(Tw.Shake(transform, 3, 3, 0.2f));
             s.Append(transform.DOScale(0.85f, 0.15f));
-            s.AppendCallback(() => { img.sprite = Art.Get("thin_broken"); Feedback.Play(Cue.Tear); });
+            s.AppendCallback(() => { img.sprite = Art.Get("thin_broken"); Feedback.Play(Cue.Tear, at: transform.position); });
             s.Append(transform.DOScale(1f, 0.2f).SetEase(Ease.OutBack));
         }
 
