@@ -97,10 +97,10 @@
 	<object class="MixerBusPanner" id="{f896c5b5-345a-4b37-ae99-f9a69021bc19}" />
 	<object class="SingleSound" id="{0143094a-e378-411e-8dd4-c71bb8d89d9d}">
 		<property name="length">
-			<value>0.49068027210884352</value>
+			<value>0.12283446712018141</value>
 		</property>
 		<relationship name="audioFile">
-			<destination>{c1095f15-4c6f-48b6-9742-f877c9b15f01}</destination>
+			<destination>{d280658e-a5b8-4ecf-aa0b-5b3843305574}</destination>
 		</relationship>
 	</object>
 	<object class="EventMixerGroup" id="{ef42cfc4-ce96-4a54-a5f4-6d621915f819}">

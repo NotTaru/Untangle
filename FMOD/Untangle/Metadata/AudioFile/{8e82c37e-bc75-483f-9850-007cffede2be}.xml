@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="AudioFile" id="{8e82c37e-bc75-483f-9850-007cffede2be}">
+		<property name="assetPath">
+			<value>JDSherbert - Ultimate UI SFX Pack - Swipe - 1.ogg</value>
+		</property>
+		<property name="frequencyInKHz">
+			<value>48</value>
+		</property>
+		<property name="channelCount">
+			<value>1</value>
+		</property>
+		<property name="length">
+			<value>0.77604166666666663</value>
+		</property>
+		<relationship name="masterAssetFolder">
+			<destination>{3ba57e11-3ebe-4e1f-926e-c6a4bf8e8ec3}</destination>
+		</relationship>
+	</object>
+</objects>
