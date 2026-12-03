@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="AudioFile" id="{69bafb10-84fd-45f1-94d2-19cff8da5f39}">
+		<property name="assetPath">
+			<value>toast.ogg</value>
+		</property>
+		<property name="frequencyInKHz">
+			<value>44.0999985</value>
+		</property>
+		<property name="channelCount">
+			<value>1</value>
+		</property>
+		<property name="length">
+			<value>0.27843537414965985</value>
+		</property>
+		<relationship name="masterAssetFolder">
+			<destination>{3ba57e11-3ebe-4e1f-926e-c6a4bf8e8ec3}</destination>
+		</relationship>
+	</object>
+</objects>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="AudioFile" id="{1a7b97c9-76b5-48f6-9e07-5a3441af53bb}">
+		<property name="assetPath">
+			<value>uncross.ogg</value>
+		</property>
+		<property name="frequencyInKHz">
+			<value>44.0999985</value>
+		</property>
+		<property name="channelCount">
+			<value>1</value>
+		</property>
+		<property name="length">
+			<value>0.28984126984126984</value>
+		</property>
+		<relationship name="masterAssetFolder">
+			<destination>{3ba57e11-3ebe-4e1f-926e-c6a4bf8e8ec3}</destination>
+		</relationship>
+	</object>
+</objects>

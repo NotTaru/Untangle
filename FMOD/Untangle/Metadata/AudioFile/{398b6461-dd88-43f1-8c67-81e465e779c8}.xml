@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="AudioFile" id="{398b6461-dd88-43f1-8c67-81e465e779c8}">
+		<property name="assetPath">
+			<value>yawn.wav</value>
+		</property>
+		<property name="frequencyInKHz">
+			<value>44.0999985</value>
+		</property>
+		<property name="channelCount">
+			<value>2</value>
+		</property>
+		<property name="length">
+			<value>2.4418820861678006</value>
+		</property>
+		<relationship name="masterAssetFolder">
+			<destination>{3ba57e11-3ebe-4e1f-926e-c6a4bf8e8ec3}</destination>
+		</relationship>
+	</object>
+</objects>
