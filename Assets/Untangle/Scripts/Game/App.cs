@@ -115,15 +115,22 @@ namespace Untangle.Game
             void Done() { next.group.blocksRaycasts = true; if (prev != null && prev != next) { prev.OnHide(); prev.gameObject.SetActive(false); prev.root.anchoredPosition = Vector2.zero; prev.group.alpha = 1; } }
             if (t == Transition.None || prev == null || prev == next) { Done(); return; }
             prev.group.blocksRaycasts = false;
+            // Screens have no background of their own (the gradient is shared in Main.unity), so the outgoing
+            // screen must fade away rather than sit visible underneath the incoming one.
             switch (t)
             {
                 case Transition.Fade:
                 case Transition.Dissolve:
+                    // fade through the background: old screen out first, then the new one in
                     next.group.alpha = 0;
-                    Tw.Fade(next.group, 1, d).SetEase(Ease.OutCubic).OnComplete(Done);
+                    DOTween.Sequence()
+                        .Append(Tw.Fade(prev.group, 0, d * 0.4f).SetEase(Ease.OutQuad))
+                        .Append(Tw.Fade(next.group, 1, d * 0.6f).SetEase(Ease.OutCubic))
+                        .OnComplete(Done);
                     break;
                 case Transition.SlideFromRight:
                     next.root.anchoredPosition = new Vector2(420, 0);
+                    Tw.Fade(prev.group, 0, d * 0.5f).SetEase(Ease.OutQuad);
                     Tw.Anchor(next.root, Vector2.zero, d).SetEase(Ease.OutCubic).OnComplete(Done);
                     break;
                 case Transition.PushLeft:
