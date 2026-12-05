@@ -18,6 +18,9 @@ namespace Untangle.Game
         [SerializeField] RectTransform grid;
         [SerializeField] LevelTile tilePrefab;
         [SerializeField] float tileStep = 72f;
+        // Room above the first row for the paw badge (sticks out 9px, ~11px at the 1.06 pulse).
+        // It has to live inside the grid: the elastic ScrollRect pulls the grid's top back to the viewport's.
+        const float TopInset = 14f;
 
         readonly Dictionary<int, LevelTile> tiles = new Dictionary<int, LevelTile>();
         int pendingUnlockFrom = -1;
@@ -28,13 +31,13 @@ namespace Untangle.Game
             base.Init(a);
             UI.Bind(back, () => app.Show(app.Home, Transition.PushRight));
             int rows = (Progression.LevelCount + 4) / 5;
-            grid.sizeDelta = new Vector2(grid.sizeDelta.x, tileStep * rows + 80);
+            grid.sizeDelta = new Vector2(grid.sizeDelta.x, tileStep * rows + 80 + TopInset);
             for (int i = 1; i <= Progression.LevelCount; i++)
             {
                 int id = i;
                 var t = Instantiate(tilePrefab, grid);
                 t.name = "Level " + id;
-                t.rt.anchoredPosition = new Vector2(((id - 1) % 5) * tileStep + 27, -(((id - 1) / 5) * tileStep + 27));
+                t.rt.anchoredPosition = new Vector2(((id - 1) % 5) * tileStep + 27, -(((id - 1) / 5) * tileStep + 27 + TopInset));
                 t.num.text = id.ToString("00");
                 UI.Bind(t.button, () => TapTile(id));
                 tiles[id] = t;
@@ -134,7 +137,7 @@ namespace Untangle.Game
         {
             int row = (id - 1) / 5;
             float y = Mathf.Max(0, row * tileStep - 144);
-            scroll.content.anchoredPosition = new Vector2(0, y - 12);
+            scroll.content.anchoredPosition = new Vector2(0, y);
         }
 
         void TapTile(int id)
