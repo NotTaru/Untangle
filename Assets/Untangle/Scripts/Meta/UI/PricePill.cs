@@ -32,8 +32,30 @@ namespace Untangle.Meta
             icon.color = new Color(1, 1, 1, grey ? 0.6f : 1f);
             label.color = grey ? Palette.TextSoft : Color.white;
             label.text = text ?? (k == Kind.Free ? "Free" : k == Kind.Claim ? "Claim" : k == Kind.Claimed ? "Claimed" : k == Kind.Locked ? "Locked" : label.text);
+            label.gameObject.SetActive(true);
+            SetIconSize(IconSize);
             button.interactable = !grey;
             LayoutRebuilder.ForceRebuildLayoutImmediate(rt);
+        }
+
+        const float IconSize = 18f;
+
+        /// Icon instead of the label, after Set(). 17b: the Free pill shows the white ad icon (24px).
+        public void IconOnly(string sprite, float size = 24f)
+        {
+            icon.gameObject.SetActive(true);
+            icon.sprite = Art.Get(sprite);
+            icon.color = Color.white;
+            label.gameObject.SetActive(false);
+            SetIconSize(size);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(rt);
+        }
+
+        void SetIconSize(float size)
+        {
+            var le = icon.GetComponent<LayoutElement>();
+            if (le != null) { le.preferredWidth = size; le.preferredHeight = size; }
+            icon.rectTransform.sizeDelta = new Vector2(size, size);
         }
     }
 }

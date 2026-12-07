@@ -43,7 +43,6 @@ namespace Untangle.Game
             var s = App.I.OpenSheet(App.I.Prefabs.needCoins);
             Tw.Pop(s.coin, 1.2f, 0.35f).SetDelay(0.3f);
             s.line.text = $"{what} costs {cost} · You have {Save.Data.coins}";
-            s.tip.text = $"Clear a new level to earn +{Economy.FirstWinCoins} coins. Undo still works for {Economy.UndoCost}.";
         }
     }
 
