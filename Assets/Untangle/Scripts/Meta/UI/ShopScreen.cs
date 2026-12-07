@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 namespace Untangle.Meta
 {
-    /// 31 · Shop. Starter Pack (24h from the first visit), Remove ads, tool packs, Tool box, coins (free video + diamond packs)
+    /// 31 · Shop. Starter Pack (24h from the first visit), Remove ads, tool packs, Tool box, coins (free video every 3 min + diamond packs)
     /// and diamonds (real money). Real-money items grant at once until Unity IAP (M4). Prices: MetaShopCatalog.
     public class ShopScreen : MetaScreen
     {
@@ -29,6 +29,7 @@ namespace Untangle.Meta
         [SerializeField] PricePill freePill;
         [SerializeField] TMP_Text freeLine;
         [SerializeField] RectTransform freeIcon;
+        [SerializeField] CanvasGroup freeContent;   // icon, "+50" and line: fade while the video cools down
         [SerializeField] RectTransform[] coinRows = new RectTransform[3];
         [SerializeField] Image[] coinRowFlash = new Image[3];
         [SerializeField] PricePill[] coinPills = new PricePill[3];
@@ -43,7 +44,8 @@ namespace Untangle.Meta
         [Header("A30 · Shop open")]
         [SerializeField] float starterFrom = 0.92f, toolFrom = 0.85f, buyBreathAt = 1.5f;
 
-        float tick;
+        float tick, freeTick;
+        int freeState = -1;
 
         public override void Init(App a)
         {
@@ -85,13 +87,14 @@ namespace Untangle.Meta
             UpdateTimer();
             if (m.State.noAds) removeAdsPill.Set(PricePill.Kind.Claimed, "Owned");
             else removeAdsPill.Set(PricePill.Kind.Money, MetaShopCatalog.RemoveAdsPrice);
-            int left = m.FreeCoinsLeft;
-            freeLine.text = left > 0 ? $"Watch a short video · {left} left today" : "Come back tomorrow for more";
-            if (left > 0) freePill.Set(PricePill.Kind.Free); else freePill.Set(PricePill.Kind.Locked, "Done");
+            freeLine.text = $"A new video every {MetaConfig.FreeCoinsCooldownSeconds / 60} minutes";
+            FreeCoinsButton.Show(freePill, freeContent, ref freeState);
         }
 
         void Update()
         {
+            freeTick -= Time.unscaledDeltaTime;
+            if (freeTick <= 0 && Model != null) { freeTick = FreeCoinsButton.Tick; FreeCoinsButton.Show(freePill, freeContent, ref freeState); }
             tick -= Time.unscaledDeltaTime;
             if (tick > 0) return;
             tick = 1f;
@@ -203,7 +206,7 @@ namespace Untangle.Meta
 
         void WatchForCoins()
         {
-            if (Model == null || Model.FreeCoinsLeft <= 0) return;
+            if (Model == null || !Model.FreeCoinsReady) return;
             if (!AdService.RewardedReady) { app.Toast("No video available right now. Try again soon."); return; }
             AdService.ShowRewarded("free_coins", earned =>
             {

@@ -36,8 +36,7 @@ namespace Untangle.Meta
         public int ownedUndo, ownedHint, ownedEraser;
         public bool starterBought, noAds;
         public long starterStartUtcTicks;                    // 0 = Shop not opened yet, timer not started
-        public string freeCoinsDay = "";
-        public int freeCoinsUsed;
+        public long freeCoinsLastUtcTicks;                   // last free coins video claimed, 0 = never (cooldown starts here)
     }
 
     [Serializable]

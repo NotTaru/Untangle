@@ -7,7 +7,8 @@ namespace Untangle.Meta
         public const int ChestCoins = 100, ChestDiamonds = 5;
         public const int LoginDays = 7;
         public const int MaxTiers = 3;
-        public const int FreeCoinsPerDay = 3, FreeCoinsAmount = 50;
+        /// Free coins video: +FreeCoinsAmount each, no daily limit, a cooldown (seconds) between videos.
+        public const int FreeCoinsAmount = 50, FreeCoinsCooldownSeconds = 180;
         public const int StarterOfferHours = 24;
         /// winsWithMovesLeft counts a win with at least this many moves left.
         public const int MovesLeftForBonus = 2;

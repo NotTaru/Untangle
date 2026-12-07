@@ -305,8 +305,8 @@ namespace Untangle.Meta
 
         public int QuestsBadge => Quests().Count(q => q.Status == GoalStatus.Claimable) + (Login().canClaim ? 1 : 0) + (ChestClaimable ? 1 : 0);
         public int AwardsBadge => Catalog.achievements.Count(d => View(d).Status == GoalStatus.Claimable);
-        /// Shop dot: the Starter Pack is live and the Shop hasn't been opened since, plus one while free coins are left today.
-        public int ShopBadge => (Starter == StarterStatus.NotStarted ? 1 : 0) + (FreeCoinsLeft > 0 ? 1 : 0);
+        /// Shop dot: the Starter Pack is live and the Shop hasn't been opened since, plus one while a free coins video is ready.
+        public int ShopBadge => (Starter == StarterStatus.NotStarted ? 1 : 0) + (FreeCoinsReady ? 1 : 0);
 
         // ================================================================= shop
 
@@ -332,14 +332,26 @@ namespace Untangle.Meta
             Notify();
         }
 
-        public int FreeCoinsLeft => State.freeCoinsDay == Today ? Math.Max(0, MetaConfig.FreeCoinsPerDay - State.freeCoinsUsed) : MetaConfig.FreeCoinsPerDay;
+        /// Free coins video: no daily limit, MetaConfig.FreeCoinsCooldownSeconds between claims (Shop and Need coins share it).
+        /// Zero = a video can be claimed now. A clock moved back counts as ready, so the wait is never longer than one cooldown.
+        public TimeSpan FreeCoinsWait
+        {
+            get
+            {
+                if (State.freeCoinsLastUtcTicks == 0) return TimeSpan.Zero;
+                var since = Now.ToUniversalTime() - new DateTime(State.freeCoinsLastUtcTicks, DateTimeKind.Utc);
+                var wait = TimeSpan.FromSeconds(MetaConfig.FreeCoinsCooldownSeconds) - since;
+                return since < TimeSpan.Zero || wait < TimeSpan.Zero ? TimeSpan.Zero : wait;
+            }
+        }
 
-        /// Call after the rewarded video finished.
+        public bool FreeCoinsReady => FreeCoinsWait == TimeSpan.Zero;
+
+        /// Call after the rewarded video finished. Starts the cooldown.
         public bool ClaimFreeCoins()
         {
-            if (FreeCoinsLeft <= 0) return false;
-            if (State.freeCoinsDay != Today) { State.freeCoinsDay = Today; State.freeCoinsUsed = 0; }
-            State.freeCoinsUsed++;
+            if (!FreeCoinsReady) return false;
+            State.freeCoinsLastUtcTicks = Now.ToUniversalTime().Ticks;
             Grant(new Reward(RewardType.Coins, MetaConfig.FreeCoinsAmount));
             Notify();
             return true;

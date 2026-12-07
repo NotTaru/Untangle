@@ -6,7 +6,8 @@ using UnityEngine.UI;
 
 namespace Untangle.Game
 {
-    /// 17b · Not enough coins: ways to get coins right here. A free video (+50) and the A31 coin packs paid with diamonds.
+    /// 17b · Not enough coins: ways to get coins right here. A free video (+50, then a 3 min cooldown) and the A31 coin
+    /// packs paid with diamonds.
     /// Getting coins closes the sheet; the player taps Undo / Hint again (nothing is spent for them).
     public class NeedCoinsSheet : SheetContent
     {
@@ -40,14 +41,18 @@ namespace Untangle.Game
             SlideIn();
         }
 
-        /// Free video row. Greyed while no video can be claimed.
-        void RefreshFree()
+        int freeState = -1;
+        float tick;
+
+        /// Free video row: green ad button, or grey clock + countdown during the cooldown (17c).
+        void RefreshFree() => FreeCoinsButton.Show(freePill, freeContent, ref freeState);
+
+        void Update()
         {
-            var m = MetaService.Model;
-            bool ready = m != null && m.FreeCoinsLeft > 0;
-            if (ready) { freePill.Set(PricePill.Kind.Free); freePill.IconOnly("icon_ad"); }
-            else freePill.Set(PricePill.Kind.Locked, "Done");
-            if (freeContent != null) freeContent.alpha = ready ? 1f : 0.45f;
+            tick -= Time.unscaledDeltaTime;
+            if (tick > 0) return;
+            tick = FreeCoinsButton.Tick;
+            RefreshFree();
         }
 
         /// Rows slide in from the right, 80ms apart (same as the Get diamonds packs).
@@ -69,7 +74,7 @@ namespace Untangle.Game
         void WatchForCoins()
         {
             var m = MetaService.Model;
-            if (busy || m == null || m.FreeCoinsLeft <= 0) return;
+            if (busy || m == null || !m.FreeCoinsReady) return;
             if (!AdService.RewardedReady) { app.Toast("No video available right now. Try again soon."); return; }
             busy = true;
             AdService.ShowRewarded("free_coins_need_coins", earned =>

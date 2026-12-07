@@ -167,6 +167,30 @@ namespace Untangle.Meta
         }
     }
 
+    /// Free coins video button, shared by 31 · Shop and 17b · Need coins: green with the ad icon when a video can be
+    /// claimed, grey with the clock and "2:41" during the cooldown (icon + "+50" fade to 45%). Call often (4x a second).
+    public static class FreeCoinsButton
+    {
+        public const float Tick = 0.25f;
+
+        /// state: -1 unknown, 0 waiting, 1 ready. The pill pops when the wait ends while it's on screen.
+        public static void Show(PricePill pill, CanvasGroup content, ref int state)
+        {
+            var m = MetaService.Model;
+            if (m == null) { pill.Set(PricePill.Kind.Locked); state = -1; return; }
+            var wait = m.FreeCoinsWait;
+            bool ready = wait == TimeSpan.Zero;
+            if (ready)
+            {
+                if (state != 1) { pill.Set(PricePill.Kind.Free); pill.IconOnly("icon_ad"); }
+                if (state == 0) Tw.Pop(pill.transform, 1.15f, 0.3f);
+            }
+            else pill.Set(PricePill.Kind.Wait, MetaText.Countdown(wait));
+            if (content != null) content.alpha = ready ? 1f : 0.45f;
+            state = ready ? 1 : 0;
+        }
+    }
+
     /// Small text helpers shared by the meta screens.
     public static class MetaText
     {
@@ -174,6 +198,13 @@ namespace Untangle.Meta
         {
             if (t < TimeSpan.Zero) t = TimeSpan.Zero;
             return $"{(int)t.TotalHours:00}:{t.Minutes:00}:{t.Seconds:00}";
+        }
+
+        /// "2:41" for short waits (free video cooldown). Rounds up, so it reads 0:01 until the moment it ends.
+        public static string Countdown(TimeSpan t)
+        {
+            int s = t <= TimeSpan.Zero ? 0 : (int)Math.Ceiling(t.TotalSeconds);
+            return $"{s / 60}:{s % 60:00}";
         }
 
         /// "7h 42m", or "42m" in the last hour.

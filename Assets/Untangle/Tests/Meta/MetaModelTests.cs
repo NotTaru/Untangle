@@ -265,14 +265,47 @@ namespace Untangle.Meta.Tests
         }
 
         [Test]
-        public void FreeCoins_ThreeADay()
+        public void FreeCoins_CooldownBetweenVideos_NoDailyLimit()
         {
             var m = Model();
-            for (int i = 0; i < 3; i++) Assert.IsTrue(m.ClaimFreeCoins());
+            Assert.IsTrue(m.FreeCoinsReady);
+            Assert.IsTrue(m.ClaimFreeCoins());
+            Assert.AreEqual(1050, wallet.Coins);
+            Assert.IsFalse(m.ClaimFreeCoins());                       // straight away: cooling down
+            Assert.AreEqual(TimeSpan.FromSeconds(MetaConfig.FreeCoinsCooldownSeconds), m.FreeCoinsWait);
+            now = now.AddSeconds(MetaConfig.FreeCoinsCooldownSeconds - 1);
+            Assert.AreEqual(TimeSpan.FromSeconds(1), m.FreeCoinsWait);
             Assert.IsFalse(m.ClaimFreeCoins());
-            Assert.AreEqual(1150, wallet.Coins);
-            now = now.AddDays(1);
-            Assert.AreEqual(3, m.FreeCoinsLeft);
+            now = now.AddSeconds(1);
+            Assert.IsTrue(m.FreeCoinsReady);
+            for (int i = 0; i < 10; i++)                               // many in one day: only the cooldown limits it
+            {
+                Assert.IsTrue(m.ClaimFreeCoins());
+                now = now.AddSeconds(MetaConfig.FreeCoinsCooldownSeconds);
+            }
+            Assert.AreEqual(1000 + 11 * MetaConfig.FreeCoinsAmount, wallet.Coins);   // 1 + 10 videos
+        }
+
+        [Test]
+        public void FreeCoins_ClockMovedBack_NeverWaitsLongerThanOneCooldown()
+        {
+            var m = Model();
+            Assert.IsTrue(m.ClaimFreeCoins());
+            now = now.AddHours(-2);
+            Assert.IsTrue(m.FreeCoinsWait <= TimeSpan.FromSeconds(MetaConfig.FreeCoinsCooldownSeconds));
+            Assert.IsTrue(m.FreeCoinsReady);
+        }
+
+        [Test]
+        public void FreeCoins_CooldownSurvivesSaveReload()
+        {
+            var m = Model();
+            Assert.IsTrue(m.ClaimFreeCoins());
+            var copy = UnityEngine.JsonUtility.FromJson<MetaState>(UnityEngine.JsonUtility.ToJson(m.State));
+            var m2 = Model(copy);
+            Assert.IsFalse(m2.FreeCoinsReady);
+            now = now.AddSeconds(MetaConfig.FreeCoinsCooldownSeconds);
+            Assert.IsTrue(m2.FreeCoinsReady);
         }
 
         [Test]
