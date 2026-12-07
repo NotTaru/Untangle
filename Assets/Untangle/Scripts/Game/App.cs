@@ -72,6 +72,7 @@ namespace Untangle.Game
 
         void Update()
         {
+            AdService.SetBannerOnScreen(current == game && !SheetOpen);
             if (Screen.safeArea != lastSafe || lastSize.x != Screen.width || lastSize.y != Screen.height
                 || Mathf.Abs(AdService.BannerReservePx - lastBanner) > 0.5f) ApplySafeArea();
             if (UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.escapeKey.wasPressedThisFrame) Back();

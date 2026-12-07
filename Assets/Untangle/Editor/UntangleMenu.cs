@@ -74,6 +74,26 @@ namespace Untangle.EditorTools
             Debug.Log($"[Untangle] Save now has {d.coins} coins and {d.diamonds} diamonds (restart Play mode to see it)");
         }
 
+        /// For testing "not enough coins" (Need coins sheet, Out of moves). Works in Play mode too: the pills update at once.
+        [MenuItem("Untangle/Debug/Remove All Coins + Diamonds")]
+        static void Broke()
+        {
+            if (EditorApplication.isPlaying)
+            {
+                // the running game holds its own copy of the save: change that one, or it would write the old balance back
+                var data = Untangle.Game.Save.Data;
+                data.coins = 0; data.diamonds = 0;
+                Untangle.Game.Save.Commit();   // saves and redraws the coin/diamond pills
+                Debug.Log("[Untangle] Coins and diamonds set to 0");
+                return;
+            }
+            var json = PlayerPrefs.GetString("untangle.save.v1", "");
+            var d = string.IsNullOrEmpty(json) ? new Untangle.Game.SaveData() : JsonUtility.FromJson<Untangle.Game.SaveData>(json);
+            d.coins = 0; d.diamonds = 0;
+            PlayerPrefs.SetString("untangle.save.v1", JsonUtility.ToJson(d)); PlayerPrefs.Save();
+            Debug.Log("[Untangle] Save now has 0 coins and 0 diamonds");
+        }
+
         [MenuItem("Untangle/Debug/Reset Save Data")]
         static void ResetSave() { PlayerPrefs.DeleteKey("untangle.save.v1"); PlayerPrefs.Save(); Debug.Log("[Untangle] Save data cleared"); }
 

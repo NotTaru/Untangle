@@ -7,7 +7,8 @@ namespace Untangle.Game
 {
     /// Real ads through Unity LevelPlay (package com.unity.services.levelplay, SDK 9.x ad-unit API).
     /// Start: LevelPlay.Init(appKey) -> OnInitSuccess -> create the interstitial, rewarded and banner ads and load them.
-    /// An ad is loaded again after every show; a failed load is retried after 2, 4, 8 ... 60 seconds.
+    /// An interstitial/rewarded ad is loaded again after every show; a failed load is retried after 2, 4, 8 ... 60 seconds.
+    /// The banner is retried that way only until its first load: after that its own auto-refresh takes over.
     /// LevelPlay posts its callbacks to the Unity main thread, so UI can be touched from them.
     /// Placement names are only logged: placements aren't set up in the dashboard, so the ad units' defaults apply.
     public sealed class LevelPlayAdProvider : IAdProvider
@@ -19,6 +20,7 @@ namespace Untangle.Game
 
         AdConfig.Ids ids;
         bool testSuite;
+        bool adaptiveBanner;
         bool initialized;
         float initRetry = RetryMin;
 
@@ -35,14 +37,18 @@ namespace Untangle.Game
         LevelPlayAdSize bannerSize;
         float bannerDp = DefaultBannerDp;
         float bannerRetry = RetryMin;
-        bool bannerWanted;
+        bool bannerEnabled, bannerShown;   // what AdService wants
+        bool bannerLoaded;                 // first ad arrived (it loads hidden)
+        bool bannerDisplayed;              // what we last told the SDK: ShowAd or HideAd
         float pxPerDp = -1f;
 
         public void Init(AdConfig config)
         {
             ids = config.Current;
             testSuite = config.testSuite && Debug.isDebugBuild;
-            ReadBannerSize();
+            adaptiveBanner = config.adaptiveBanner;
+            // The banner size is read in CreateBanner: LevelPlay refuses adaptive sizes before it's ready.
+            // Until then the UI keeps the standard 50 dp free (bannerDp's starting value).
 
             LevelPlay.OnInitSuccess += OnInitSuccess;
             LevelPlay.OnInitFailed += OnInitFailed;
@@ -97,7 +103,7 @@ namespace Untangle.Game
                 rewarded.LoadAd();
             }
 
-            if (bannerWanted) CreateBanner();
+            if (bannerEnabled) CreateBanner();
             if (testSuite) LevelPlay.LaunchTestSuite();
         }
 
@@ -156,41 +162,89 @@ namespace Untangle.Game
             }
         }
 
-        public void SetBannerVisible(bool visible)
+        public void SetBanner(bool enabled, bool shown)
         {
-            bannerWanted = visible;
-            if (visible) { if (initialized && banner == null) CreateBanner(); }
-            else if (banner != null)
+            bannerEnabled = enabled;
+            bannerShown = shown;
+            if (!enabled)
             {
-                banner.DestroyAd();
-                banner = null;
+                if (banner != null) { banner.DestroyAd(); banner = null; }
+                bannerLoaded = bannerDisplayed = false;
+                return;
             }
+            if (initialized && banner == null) CreateBanner();
+            ApplyBanner();
+        }
+
+        /// Shows or hides the loaded banner when the wanted state changed. A hidden banner doesn't refresh.
+        void ApplyBanner()
+        {
+            if (banner == null || !bannerLoaded || bannerShown == bannerDisplayed) return;
+            bannerDisplayed = bannerShown;
+            try
+            {
+                if (bannerShown) { banner.ShowAd(); banner.ResumeAutoRefresh(); }
+                else { banner.HideAd(); banner.PauseAutoRefresh(); }
+            }
+            catch (Exception e) { Debug.LogWarning("[Untangle] Ads: banner show/hide failed · " + e.Message); }
         }
 
         void CreateBanner()
         {
             if (banner != null || string.IsNullOrWhiteSpace(ids.banner)) return;
-            var cfg = new LevelPlayBannerAd.Config.Builder()
-                .SetSize(bannerSize ?? LevelPlayAdSize.BANNER)
-                .SetPosition(LevelPlayBannerPosition.BottomCenter)
-                .SetDisplayOnLoad(true)
-                .SetRespectSafeArea(true)
-                .Build();
-            banner = new LevelPlayBannerAd(ids.banner, cfg);
-            banner.OnAdLoaded += _ => bannerRetry = RetryMin;
-            banner.OnAdLoadFailed += e => { Debug.LogWarning($"[Untangle] Ads: banner load failed ({e}), retry in {bannerRetry:0}s"); Retry(ref bannerRetry, () => banner?.LoadAd()); };
-            banner.LoadAd();
-        }
-
-        /// Adaptive banner: 50 dp tall on phones, 90 on tablets. Its height is known before loading,
-        /// so the UI can leave the right space from the first frame.
-        void ReadBannerSize()
-        {
             try
             {
-                bannerSize = LevelPlayAdSize.CreateAdaptiveAdSize();
-                int h = bannerSize != null ? bannerSize.Height : 0;
-                bannerDp = h > 0 ? h : DefaultBannerDp;
+                if (bannerSize == null) ReadBannerSize();   // only allowed once LevelPlay is ready
+                var cfg = new LevelPlayBannerAd.Config.Builder()
+                    .SetSize(bannerSize)
+                    .SetPosition(LevelPlayBannerPosition.BottomCenter)
+                    .SetDisplayOnLoad(false)   // the game decides when it shows (ApplyBanner)
+                    .SetRespectSafeArea(true)
+                    .Build();
+                banner = new LevelPlayBannerAd(ids.banner, cfg);
+                bannerLoaded = bannerDisplayed = false;
+                banner.OnAdLoaded += _ =>
+                {
+                    if (bannerLoaded) return;   // later loads are the banner's own refreshes
+                    bannerLoaded = true;
+                    bannerRetry = RetryMin;
+                    Debug.Log("[Untangle] Ads: banner loaded");
+                    bannerDisplayed = !bannerShown;   // force the first Show/Hide (and pause refresh while hidden)
+                    ApplyBanner();
+                };
+                banner.OnAdLoadFailed += e =>
+                {
+                    if (bannerLoaded) { Debug.Log($"[Untangle] Ads: banner refresh failed ({e}), the banner retries by itself"); return; }
+                    Debug.LogWarning($"[Untangle] Ads: banner load failed ({e}), retry in {bannerRetry:0}s");
+                    Retry(ref bannerRetry, () => { if (banner != null && !bannerLoaded) banner.LoadAd(); });
+                };
+                banner.LoadAd();
+            }
+            catch (Exception e)
+            {
+                // a banner problem is logged and dropped: it must never stop the rest of start-up
+                Debug.LogWarning("[Untangle] Ads: banner couldn't be created · " + e.Message);
+                banner = null;
+            }
+        }
+
+        /// Standard 320x50 banner, or with AdConfig > Adaptive Banner on: as wide as the screen, 50 dp tall on phones,
+        /// 90 on tablets. Called after LevelPlay is ready; an empty adaptive size (height 0) falls back to 320x50.
+        void ReadBannerSize()
+        {
+            if (!adaptiveBanner)
+            {
+                bannerSize = LevelPlayAdSize.BANNER;   // standard 320x50 (AdConfig > Adaptive Banner off)
+                bannerDp = DefaultBannerDp;
+                Debug.Log("[Untangle] Ads: banner 320x50");
+                return;
+            }
+            try
+            {
+                var size = LevelPlayAdSize.CreateAdaptiveAdSize();
+                int h = size != null ? size.Height : 0;
+                if (h > 0) { bannerSize = size; bannerDp = h; }
+                else { bannerSize = LevelPlayAdSize.BANNER; bannerDp = DefaultBannerDp; }
             }
             catch (Exception e)
             {

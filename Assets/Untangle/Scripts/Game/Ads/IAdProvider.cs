@@ -16,8 +16,10 @@ namespace Untangle.Game
         /// earned = true only when the network confirmed the reward (video watched to the end).
         void ShowRewarded(string placement, Action<bool> onClosed);
 
-        /// Turns the bottom banner on or off (off = Remove ads, or banner disabled in AdConfig).
-        void SetBannerVisible(bool visible);
+        /// enabled = the game has a banner at all (off = Remove ads, or banner disabled in AdConfig): off destroys it.
+        /// shown = it may be on screen now (game screen on top, no sheet or full-screen ad over it).
+        /// Called again whenever either changes; the provider ignores repeats.
+        void SetBanner(bool enabled, bool shown);
         /// Banner height in dp (Android) / points (iOS) / canvas units (placeholder).
         float BannerHeightDp { get; }
         /// Screen pixels per dp, used to turn the banner height into the space the UI must leave free.

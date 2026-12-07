@@ -19,9 +19,10 @@ namespace Untangle.Game
 
         static IAdProvider provider;
         static AdConfig config;
+        static bool bannerOnScreen;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { Showing = false; NoAds = null; provider = null; config = null; }
+        static void ResetStatics() { Showing = false; NoAds = null; provider = null; config = null; bannerOnScreen = false; }
 
         /// Called once by App.Awake.
         public static void Init()
@@ -87,6 +88,7 @@ namespace Untangle.Game
         static void Begin(string kind, string placement)
         {
             Showing = true;
+            RefreshBanner();   // no banner over or under a full-screen ad
             Feedback.Duck(true, mute: true);
             Debug.Log($"[Untangle] Ads: show {kind} · {placement}");
         }
@@ -95,6 +97,7 @@ namespace Untangle.Game
         {
             if (!Showing) return;   // a provider calling back twice
             Showing = false;
+            RefreshBanner();
             Feedback.Duck(false);
             try { then(); }
             catch (Exception e) { Debug.LogException(e); }
@@ -102,26 +105,38 @@ namespace Untangle.Game
 
         // ------------------------------------------------------------ banner
 
-        static bool BannerWanted => config != null && config.banner && provider != null && !NoAdsOn();
+        // Rules: the banner shows only while the game screen is on top with nothing over it (no sheet: pause, win,
+        // out of moves, mechanic intros...; no full-screen ad). Not on Home, Level Select, How to Play or the meta
+        // screens. Never with Remove ads.
+        static bool BannerEnabled => config != null && config.banner && provider != null && !NoAdsOn();
 
         /// Screen pixels to keep free at the bottom of the safe area for the banner (0 = no banner).
-        /// Reserved even before an ad has loaded, so the board never jumps when one arrives.
+        /// Kept on every screen, even while the banner is hidden or loading, so the layout never jumps.
         public static float BannerReservePx
         {
             get
             {
-                if (!BannerWanted) return 0f;
+                if (!BannerEnabled) return 0f;
                 try { return (provider.BannerHeightDp + BannerGapDp) * provider.PxPerDp; }
                 catch (Exception e) { Debug.LogException(e); return 0f; }
             }
         }
 
-        /// Shows or hides the banner to match AdConfig and Remove ads. Call after either changes.
+        /// App reports every frame whether the game screen is on top with no sheet over it.
+        public static void SetBannerOnScreen(bool onScreen)
+        {
+            if (onScreen == bannerOnScreen) return;
+            bannerOnScreen = onScreen;
+            RefreshBanner();
+        }
+
+        /// Shows, hides or removes the banner to match the rules above. Call after AdConfig or Remove ads changes.
         /// App re-fits the safe area by itself when BannerReservePx changes.
         public static void RefreshBanner()
         {
             if (provider == null) return;
-            try { provider.SetBannerVisible(BannerWanted); }
+            bool enabled = BannerEnabled;
+            try { provider.SetBanner(enabled, enabled && bannerOnScreen && !Showing); }
             catch (Exception e) { Debug.LogException(e); }
         }
     }

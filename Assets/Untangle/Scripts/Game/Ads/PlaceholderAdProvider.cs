@@ -64,11 +64,11 @@ namespace Untangle.Game
         /// Canvas units stand in for dp: the UI is laid out on a 390-wide column, about the width of a phone in dp.
         public float PxPerDp => App.I != null && App.I.Canvas != null ? App.I.Canvas.scaleFactor : 1f;
 
-        public void SetBannerVisible(bool visible)
+        public void SetBanner(bool enabled, bool shown)
         {
-            if (!visible) { if (bar != null) UnityEngine.Object.Destroy(bar.gameObject); bar = null; return; }
-            if (bar != null || App.I == null || App.I.Canvas == null) return;
-            bar = PlaceholderBanner.Create((RectTransform)App.I.Canvas.transform, this);
+            if (!enabled) { if (bar != null) UnityEngine.Object.Destroy(bar.gameObject); bar = null; return; }
+            if (bar == null && App.I != null && App.I.Canvas != null) bar = PlaceholderBanner.Create((RectTransform)App.I.Canvas.transform, this);
+            if (bar != null && bar.gameObject.activeSelf != shown) bar.gameObject.SetActive(shown);
         }
     }
 

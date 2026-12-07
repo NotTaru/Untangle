@@ -23,8 +23,11 @@ namespace Untangle.Game
         public Ids android = new Ids();
         public Ids ios = new Ids();
 
-        [Tooltip("Bottom banner on every screen. The UI moves up above it. Remove ads turns it off.")]
+        [Tooltip("Bottom banner on the game screen, hidden under sheets and full-screen ads. Its space stays free on every screen so nothing jumps. Remove ads turns it off.")]
         public bool banner = true;
+
+        [Tooltip("Off: standard 320x50 banner (every network has it, test ads fill it). On: adaptive banner as wide as the screen (50 dp on phones, up to 90 on tablets). The UI's free space follows either way.")]
+        public bool adaptiveBanner;
 
         [Tooltip("Opens LevelPlay's test suite after start-up. Development builds only; ignored in release builds.")]
         public bool testSuite;
