@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 namespace Untangle.Game
 {
-    /// Placeholder interstitial (AdService). Swap AdService.ShowInterstitial's body for a real SDK in M4.
+    /// The fake full-screen ad PlaceholderAdProvider shows in the Editor (real ads on devices: LevelPlayAdProvider).
     public class AdOverlay : MonoBehaviour
     {
         public CanvasGroup group;

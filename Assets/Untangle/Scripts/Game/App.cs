@@ -34,6 +34,7 @@ namespace Untangle.Game
         [Header("Prefabs")]
         [SerializeField] UIPrefabs prefabs;
 
+        public Canvas Canvas => canvas;
         public RectTransform Column => column;
         public RectTransform Overlay => overlay;
         public RectTransform Toasts => toasts;
@@ -45,7 +46,7 @@ namespace Untangle.Game
 
         ScreenBase current;
         readonly List<SheetView> sheets = new List<SheetView>();
-        Rect lastSafe; Vector2Int lastSize;
+        Rect lastSafe; Vector2Int lastSize; float lastBanner;
 
         void Awake()
         {
@@ -54,6 +55,7 @@ namespace Untangle.Game
             Application.targetFrameRate = 60;
             DOTween.Init(false, true, LogBehaviour.ErrorsOnly).SetCapacity(500, 100);
             Feedback.Init();
+            AdService.Init();
             ApplySafeArea();
 
             foreach (ScreenBase s in new ScreenBase[] { home, levelSelect, howTo, game })
@@ -70,7 +72,8 @@ namespace Untangle.Game
 
         void Update()
         {
-            if (Screen.safeArea != lastSafe || lastSize.x != Screen.width || lastSize.y != Screen.height) ApplySafeArea();
+            if (Screen.safeArea != lastSafe || lastSize.x != Screen.width || lastSize.y != Screen.height
+                || Mathf.Abs(AdService.BannerReservePx - lastBanner) > 0.5f) ApplySafeArea();
             if (UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.escapeKey.wasPressedThisFrame) Back();
             if (current == game) game.Tick(Time.unscaledDeltaTime);
         }
@@ -78,11 +81,14 @@ namespace Untangle.Game
         void ApplySafeArea()
         {
             lastSafe = Screen.safeArea; lastSize = new Vector2Int(Screen.width, Screen.height);
+            lastBanner = AdService.BannerReservePx;
             if (Screen.width <= 0 || Screen.height <= 0) return;
             // narrow phones match width (390 wide column), wide screens match height
             scaler.matchWidthOrHeight = (Screen.width / (float)Screen.height) > 390f / 844f ? 1f : 0f;
             var sa = Screen.safeArea;
-            safe.anchorMin = new Vector2(sa.xMin / Screen.width, sa.yMin / Screen.height);
+            // the bottom banner (and a small gap) sits under the UI, never on top of it
+            float bottom = Mathf.Min(sa.yMin + lastBanner, sa.yMax - 1f);
+            safe.anchorMin = new Vector2(sa.xMin / Screen.width, bottom / Screen.height);
             safe.anchorMax = new Vector2(sa.xMax / Screen.width, sa.yMax / Screen.height);
             safe.offsetMin = safe.offsetMax = Vector2.zero;
             foreach (var s in sheets) s.FitSafeArea(safe);

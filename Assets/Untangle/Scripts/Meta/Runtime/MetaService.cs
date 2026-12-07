@@ -7,7 +7,7 @@ namespace Untangle.Meta
     /// Starts meta progression when the game starts and connects it to the game hooks (Scripts/Game/Hooks):
     ///   GameSignals -> stats for quests and achievements
     ///   ToolWallet  <- owned Undo / Hint / Eraser
-    ///   AdService.SkipInterstitials <- "Remove ads" / Starter Pack
+    ///   AdService.NoAds <- "Remove ads" / Starter Pack (skips interstitials, hides the banner)
     /// If anything here fails, it logs and stays off: the hooks keep their defaults and the game plays as before.
     public static class MetaService
     {
@@ -40,7 +40,7 @@ namespace Untangle.Meta
                 GameSignals.ToolUsed += OnToolUsed;
                 GameSignals.LevelWon += OnLevelWon;
                 ToolWallet.SetProvider(new Tools());
-                AdService.SkipInterstitials = () => model != null && model.State.noAds;
+                AdService.NoAds = () => model != null && model.State.noAds;
                 MetaSave.Store(model.State);
             }
             catch (Exception e)
@@ -62,6 +62,7 @@ namespace Untangle.Meta
         {
             MetaSave.Store(model.State);
             ToolWallet.NotifyChanged();
+            AdService.RefreshBanner();   // Remove ads bought: banner goes away at once
             try { Changed?.Invoke(); }
             catch (Exception e) { Debug.LogException(e); }
         }

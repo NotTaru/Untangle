@@ -204,9 +204,10 @@ namespace Untangle.Meta
         void WatchForCoins()
         {
             if (Model == null || Model.FreeCoinsLeft <= 0) return;
-            AdService.ShowRewarded("free_coins", () =>
+            if (!AdService.RewardedReady) { app.Toast("No video available right now. Try again soon."); return; }
+            AdService.ShowRewarded("free_coins", earned =>
             {
-                if (Model == null) return;
+                if (!earned || Model == null) return;   // closed early or failed: no coins
                 RewardFlight.Grant(freeIcon, coinPill, false, () => Model.ClaimFreeCoins());
             });
         }
