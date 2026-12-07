@@ -49,13 +49,9 @@ namespace Untangle.Meta
         public int Coins => Save.Data.coins;
         public int Diamonds => Save.Data.diamonds;
 
-        public void Add(bool diamonds, int amount)
-        {
-            if (amount <= 0) return;
-            if (diamonds) Save.Data.diamonds += amount; else Save.Data.coins += amount;
-            Save.Commit();
-        }
+        // Meta rewards (quests, awards, daily, free coins, shop packs) and shop prices; the wallet isn't told which.
+        public void Add(bool diamonds, int amount) => Save.Earn(diamonds, amount, "meta");
 
-        public bool TrySpend(bool diamonds, int amount) => Save.Spend(diamonds, amount);
+        public bool TrySpend(bool diamonds, int amount) => Save.Spend(diamonds, amount, "meta_shop");
     }
 }

@@ -80,6 +80,7 @@ namespace Untangle.Game
                 interstitial.OnAdLoaded += _ => interstitialRetry = RetryMin;
                 interstitial.OnAdLoadFailed += e => { Debug.LogWarning($"[Untangle] Ads: interstitial load failed ({e}), retry in {interstitialRetry:0}s"); Retry(ref interstitialRetry, () => interstitial?.LoadAd()); };
                 interstitial.OnAdClosed += _ => InterstitialOver();
+                interstitial.OnAdImpressionDataReady += OnImpression;
                 interstitial.OnAdDisplayFailed += (_, e) => { Debug.LogWarning($"[Untangle] Ads: interstitial display failed ({e})"); InterstitialOver(); };
                 interstitial.LoadAd();
             }
@@ -100,11 +101,32 @@ namespace Untangle.Game
                     else DOVirtual.DelayedCall(RewardWait, RewardedOver, true);
                 };
                 rewarded.OnAdDisplayFailed += (_, e) => { Debug.LogWarning($"[Untangle] Ads: rewarded display failed ({e})"); RewardedOver(); };
+                rewarded.OnAdImpressionDataReady += OnImpression;
                 rewarded.LoadAd();
             }
 
             if (bannerEnabled) CreateBanner();
             if (testSuite) LevelPlay.LaunchTestSuite();
+        }
+
+        /// Impression-level revenue, from each ad's OnAdImpressionDataReady (banner refreshes included). Needs Ad
+        /// Revenue Measurement on in the LevelPlay dashboard: when it's off, this never runs (or revenue is empty)
+        /// and the ads still play normally.
+        void OnImpression(LevelPlayImpressionData d)
+        {
+            if (d == null) return;
+            var info = new AdImpressionInfo
+            {
+                platform = "ironSource",
+                network = d.AdNetwork,
+                format = d.AdFormat,
+                adUnit = d.MediationAdUnitName,
+                placement = d.Placement,
+                revenue = d.Revenue,
+                precision = d.Precision,
+            };
+            Debug.Log($"[Untangle] Ads: impression {info.format} · {info.network} · revenue {(info.revenue.HasValue ? info.revenue.Value.ToString("0.######") : "none")} USD ({info.precision})");
+            GameSignals.RaiseAdImpression(info);
         }
 
         // ------------------------------------------------------------ interstitial
@@ -203,6 +225,7 @@ namespace Untangle.Game
                     .Build();
                 banner = new LevelPlayBannerAd(ids.banner, cfg);
                 bannerLoaded = bannerDisplayed = false;
+                banner.OnAdImpressionDataReady += OnImpression;
                 banner.OnAdLoaded += _ =>
                 {
                     if (bannerLoaded) return;   // later loads are the banner's own refreshes

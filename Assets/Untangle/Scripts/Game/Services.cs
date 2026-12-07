@@ -57,12 +57,23 @@ namespace Untangle.Game
 
         public static void Reset() { data = new SaveData(); Commit(); }
 
-        public static bool Spend(bool diamonds, int amount)
+        /// item names what the money paid for (reported to analytics).
+        public static bool Spend(bool diamonds, int amount, string item)
         {
             if (diamonds ? Data.diamonds < amount : Data.coins < amount) return false;
             if (diamonds) Data.diamonds -= amount; else Data.coins -= amount;
             Commit();
+            GameSignals.RaiseCurrencySpent(diamonds, amount, item);
             return true;
+        }
+
+        /// Adds coins or diamonds. source names where they came from (reported to analytics).
+        public static void Earn(bool diamonds, int amount, string source)
+        {
+            if (amount <= 0) return;
+            if (diamonds) Data.diamonds += amount; else Data.coins += amount;
+            Commit();
+            GameSignals.RaiseCurrencyEarned(diamonds, amount, source);
         }
 
         public static bool IsDone(int id) => Data.completed.Contains(id);

@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Untangle.Game
 {
-    // The only places where the game talks to add-on systems (meta progression today, analytics later).
+    // The only places where the game talks to add-on systems (meta progression, analytics).
     // The game raises signals and asks optional questions; it never references the systems that listen.
     // With nobody listening, everything here does nothing and the game plays exactly as before.
 
@@ -19,6 +19,18 @@ namespace Untangle.Game
         public bool firstClear;      // first time this level is won
     }
 
+    /// One paid ad impression, as the ad SDK reports it. revenue is in USD; null when the SDK sent none.
+    public struct AdImpressionInfo
+    {
+        public string platform;      // mediation SDK, e.g. "ironSource" (LevelPlay)
+        public string network;       // network that served the ad
+        public string format;        // interstitial, rewarded_video, banner ...
+        public string adUnit;
+        public string placement;
+        public double? revenue;
+        public string precision;
+    }
+
     /// Facts the game reports. A listener that throws is logged and skipped: it can never stop gameplay.
     public static class GameSignals
     {
@@ -31,15 +43,28 @@ namespace Untangle.Game
         public static event Action<LevelWinInfo> LevelWon;
         /// Out of moves. Arg: level id.
         public static event Action<int> LevelLost;
+        /// Coins or diamonds added. Args: diamonds?, amount, source (e.g. "first_win", "meta").
+        public static event Action<bool, int, string> CurrencyEarned;
+        /// Coins or diamonds spent. Args: diamonds?, amount, item (e.g. "undo", "meta_shop").
+        public static event Action<bool, int, string> CurrencySpent;
+        /// An ad was shown and the ad SDK reported its impression (with revenue when it has it).
+        public static event Action<AdImpressionInfo> AdImpression;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { AttemptStarted = null; MoveCommitted = null; ToolUsed = null; LevelWon = null; LevelLost = null; }
+        static void ResetStatics()
+        {
+            AttemptStarted = null; MoveCommitted = null; ToolUsed = null; LevelWon = null; LevelLost = null;
+            CurrencyEarned = null; CurrencySpent = null; AdImpression = null;
+        }
 
         internal static void RaiseAttemptStarted(int level) => Safe(AttemptStarted, d => ((Action<int>)d)(level));
         internal static void RaiseMoveCommitted(int level, bool coveredCushion) => Safe(MoveCommitted, d => ((Action<int, bool>)d)(level, coveredCushion));
         internal static void RaiseToolUsed(ToolKind t) => Safe(ToolUsed, d => ((Action<ToolKind>)d)(t));
         internal static void RaiseLevelWon(LevelWinInfo info) => Safe(LevelWon, d => ((Action<LevelWinInfo>)d)(info));
         internal static void RaiseLevelLost(int level) => Safe(LevelLost, d => ((Action<int>)d)(level));
+        internal static void RaiseCurrencyEarned(bool diamonds, int amount, string source) => Safe(CurrencyEarned, d => ((Action<bool, int, string>)d)(diamonds, amount, source));
+        internal static void RaiseCurrencySpent(bool diamonds, int amount, string item) => Safe(CurrencySpent, d => ((Action<bool, int, string>)d)(diamonds, amount, item));
+        internal static void RaiseAdImpression(AdImpressionInfo info) => Safe(AdImpression, d => ((Action<AdImpressionInfo>)d)(info));
 
         static void Safe(Delegate ev, Action<Delegate> call)
         {

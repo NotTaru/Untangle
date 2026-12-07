@@ -256,7 +256,7 @@ namespace Untangle.Game
 
         bool Pay(bool diamond, int cost, ToolButton btn, string what)
         {
-            if (!Save.Spend(diamond, cost))
+            if (!Save.Spend(diamond, cost, what.ToLowerInvariant()))
             {
                 btn.Shake(); Feedback.Play(Cue.Bonk, 0.6f);
                 (diamond ? diamondPill : coinPill).Bump();
@@ -480,7 +480,7 @@ namespace Untangle.Game
                 var target = coinPill.IconPos;
                 rt.DOMove(target, 0.6f).SetDelay(i * 0.06f).SetEase(Ease.InOutCubic).OnComplete(() => { Destroy(rt.gameObject); });
             }
-            DOVirtual.DelayedCall(0.6f, () => { Save.Data.coins += Economy.FirstWinCoins; Save.Commit(); coinPill.Bump(); Feedback.Play(Cue.Coin); });
+            DOVirtual.DelayedCall(0.6f, () => { Save.Earn(false, Economy.FirstWinCoins, "first_win"); coinPill.Bump(); Feedback.Play(Cue.Coin); });
         }
 
         static void Destroy(GameObject go) => UnityEngine.Object.Destroy(go);
