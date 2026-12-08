@@ -23,8 +23,11 @@ namespace Untangle.Game
     public static class Economy
     {
         public const int UndoCost = 20, HintCost = 50, EraserCost = 15, FirstWinCoins = 30;
-        /// Out of moves: retrying (Retry, X, tap outside, Back) after this many seconds in the level plays an ad first. 135 s = 2:15.
-        public const float RetryAdAfterSeconds = 90f;
+        /// Seconds of gameplay (all levels, kept across Home and app restarts) since the last full-screen ad before the
+        /// next break (win > Next/Replay, Retry, Restart, Pause > Home) plays an interstitial. See AdService.InterstitialBreak.
+        public const float InterstitialEverySeconds = 90f;
+        /// Levels 1..this never show an interstitial.
+        public const int NoInterstitialUpToLevel = 5;
         public static readonly (int amount, string price, bool best)[] DiamondPacks = { (50, "$0.99", false), (300, "$4.99", true), (700, "$9.99", false) };
     }
 

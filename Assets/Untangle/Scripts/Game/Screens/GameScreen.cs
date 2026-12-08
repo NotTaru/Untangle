@@ -49,7 +49,9 @@ namespace Untangle.Game
         public void Tick(float dt)
         {
             if (data == null || finished || AdService.Showing) return;
-            levelTime += Mathf.Min(dt, 0.25f);
+            float step = Mathf.Min(dt, 0.25f);
+            levelTime += step;
+            AdService.AddPlayTime(step);   // the interstitial clock runs across levels (AdService.InterstitialBreak)
         }
         public bool EraserMode => eraserMode;
         public Board Model => model;
@@ -465,8 +467,20 @@ namespace Untangle.Game
             }
             s.movesValue.text = moveLimit >= 0 ? $"{movesUsed} / {moveLimit}" : movesUsed.ToString();
             s.hintsValue.text = hintsUsed.ToString();
-            s.next.Bind(() => NextLevel(id));
-            s.replay.Bind(() => { app.CloseAllSheets(false); Load(id); });
+            // Next and Replay are ad breaks; the first tap wins, so a double tap can't skip past an interstitial that's starting
+            bool leaving = false;
+            s.next.Bind(() =>
+            {
+                if (leaving || AdService.Showing) return;
+                leaving = true;
+                AdService.InterstitialBreak("level_complete", id, () => NextLevel(id));
+            });
+            s.replay.Bind(() =>
+            {
+                if (leaving || AdService.Showing) return;
+                leaving = true;
+                AdService.InterstitialBreak("replay_after_win", id, () => { app.CloseAllSheets(false); Load(id); });
+            });
             s.Sheet.onDismiss = () => { };   // Back/Escape can't close the win sheet: it would leave the player stuck on a finished board
         }
 
@@ -523,9 +537,9 @@ namespace Untangle.Game
             s.undoCost.text = Economy.UndoCost.ToString();
             var sheet = s.Sheet;
             s.undo.Bind(() => UndoFromLose(sheet));
-            s.retry.Bind(() => RetryFromLose(sheet));
+            s.retry.Bind(() => RetryFromLose(sheet, OutOfMovesChoice.Retry));
             // X, tap outside and Back can't just close the sheet (that left the player on a board with 0 moves): they retry.
-            sheet.onDismiss = () => RetryFromLose(sheet);
+            sheet.onDismiss = () => RetryFromLose(sheet, OutOfMovesChoice.Dismiss);
         }
 
         void UndoFromLose(SheetView s)
@@ -535,26 +549,26 @@ namespace Untangle.Game
             // not enough coins: open the coin sheet on top and keep Out of Moves underneath
             if (!CanAfford(ToolKind.Undo)) { Shop.NeedCoins("Undo", Economy.UndoCost); return; }
             s.onDismiss = null; s.Close();
+            GameSignals.RaiseOutOfMovesChosen(data.id, OutOfMovesChoice.Undo);
             Undo(false);
         }
 
         /// Retry level, X, tap outside or Back on Out of moves.
-        void RetryFromLose(SheetView s)
+        void RetryFromLose(SheetView s, OutOfMovesChoice how)
         {
             if (s.Closing) return;   // double tap on Retry / X / outside: only the first one counts
             s.onDismiss = null; s.Close();
+            GameSignals.RaiseOutOfMovesChosen(data.id, how);
             RestartWithAdCheck("retry_out_of_moves");
         }
 
-        /// Restarts the level. After RetryAdAfterSeconds in the level (paused time included) an ad plays first.
+        /// Restarts the level, after an interstitial when AdService.InterstitialBreak's rule allows one.
         /// Used by Out of moves (Retry, X, tap outside, Back) and Pause > Restart level.
         void RestartWithAdCheck(string placement)
         {
-            bool ad = levelTime >= Economy.RetryAdAfterSeconds;
-            Debug.Log($"[Untangle] Restart · {placement} · {levelTime:0.0}s in level · ad: {ad}");
-            if (!ad) { Restart(); return; }
+            Debug.Log($"[Untangle] Restart · {placement} · {levelTime:0.0}s in level");
             busy = true;
-            AdService.ShowInterstitial(placement, () => { busy = false; Restart(); });
+            AdService.InterstitialBreak(placement, data.id, () => { busy = false; Restart(); });
         }
 
         void OpenPause()
@@ -564,17 +578,20 @@ namespace Untangle.Game
             board.Deselect();
             var s = app.OpenSheet(app.Prefabs.pause);
             s.line.text = moveLimit >= 0 ? $"Level {data.id} · {movesLeft} moves left" : $"Level {data.id} · no move limit";
-            // Restart from Pause follows the same 2:15 ad rule as Out of moves. busy blocks the board during the sheet's exit.
+            // Restart from Pause is an ad break like Out of moves. busy blocks the board during the sheet's exit.
             var sheet = s.Sheet;
             s.restart.Bind(() => { if (sheet.Closing) return; sheet.Close(); busy = true; DOVirtual.DelayedCall(0.3f, () => RestartWithAdCheck("restart_from_pause")); });
             // A34 · Pause › Home: the sheet drops out, then gameplay pushes right while Home slides in from the left.
-            // Progress isn't saved, no retry ad, the level timer resets. A second tap while closing is ignored.
+            // Progress isn't saved, the level timer resets. It's an ad break (the interstitial clock doesn't reset, so
+            // leaving to Home can't dodge an ad). A second tap while closing is ignored.
             s.levelSelect.Bind(() =>
             {
                 if (sheet.Closing) return;
+                int id = data.id;
+                GameSignals.RaiseLevelExited(id);
                 busy = true; levelTime = 0;
                 sheet.Close();
-                DOVirtual.DelayedCall(0.3f, () => { busy = false; app.Show(app.Home, Transition.PushRight); });
+                DOVirtual.DelayedCall(0.3f, () => AdService.InterstitialBreak("pause_home", id, () => { busy = false; app.Show(app.Home, Transition.PushRight); }));
             });
         }
     }

@@ -91,21 +91,23 @@ it never names Meta. With nothing plugged in, the game behaves exactly as before
 | `GameSignals.MoveCommitted(level, coveredCushion)` | same | Raised after every committed move. `coveredCushion` = a Mochi cushion that was clear before the move now has a wire on it (the "mrrp?" moment). |
 | `GameSignals.ToolUsed(tool)` | same | Raised after Undo, Hint or Eraser is used, paid or owned. |
 | `GameSignals.LevelWon(info)` / `LevelLost(level)` | same | Raised on win (level, start crossings, move limit, moves left/used, cushions, first clear) and on out of moves. |
+| `GameSignals.OutOfMovesChosen(level, choice)` | same | Raised when the player picks Undo, Retry or Dismiss (X, tap outside, Back) on Out of moves. |
+| `GameSignals.LevelExited(level)` | same | Raised when the player leaves a level before finishing it (Pause > Home). |
 | `ToolWallet` | same | Asked "how many Undo/Hint/Eraser does the player own?" and "use one". No provider = 0 owned. |
-| `AdService.SkipInterstitials` | `Game/Services.cs` | Asked before the retry ad. Not set = the ad plays. |
-| `AdService.ShowRewarded(placement, onDone)` | `Game/Services.cs` | A video the player chose (free coins). Same placeholder ad; never skipped by "no ads". |
+| `AdService.NoAds` | `Game/Ads/AdService.cs` | Remove ads: when it returns true, interstitials are skipped and the banner is hidden. Not set = ads play. |
+| `AdService.ShowRewarded(placement, onDone)` | `Game/Ads/AdService.cs` | A video the player chose (free coins); never skipped by "no ads". |
 
 **Edits to existing game files (all additive):**
 - `GameScreen.cs`: raises the signals above; `Pay(ToolKind…)` uses an owned tool before charging; "can afford" counts owned tools
   (toolbar, Eraser button, Undo on Out of moves); the erase toast says "Yarn erased" when an owned Eraser was used.
 - `ToolButton.cs`: `SetOwned(n)` shows "×N" in the price badge (coin colour, no coin icon). With 0 it shows the price as before.
-- `Services.cs` (`AdService`): the two ad hooks above.
+- `Ads/AdService.cs`: the two ad hooks above.
 
 **Safety:** every signal and question is wrapped: a listener that throws is logged (`Debug.LogException`) and skipped, so a
 meta bug can't stop a move, a win or an ad. All hooks reset on play (domain reload is off).
 
 **Linked to:**
-- **Module 4** subscribes to the signals and plugs in `ToolWallet` and `SkipInterstitials`. Nothing else uses them yet;
+- **Module 4** subscribes to the signals and plugs in `ToolWallet` and `AdService.NoAds`. Nothing else uses them yet;
   analytics can listen to the same signals later without touching the game again.
 
 **If you change it:**
@@ -122,7 +124,7 @@ meta bug can't stop a move, a win or an ad. All hooks reset on play (domain relo
 
 | File | What |
 |---|---|
-| `Runtime/MetaService.cs` | Boots before the first scene: loads data and save, builds `MetaModel`, subscribes to `GameSignals`, plugs in `ToolWallet` and `AdService.SkipInterstitials`. UI reads `MetaService.Model` and listens to `MetaService.Changed`. |
+| `Runtime/MetaService.cs` | Boots before the first scene: loads data and save, builds `MetaModel`, subscribes to `GameSignals`, plugs in `ToolWallet` and `AdService.NoAds`. UI reads `MetaService.Model` and listens to `MetaService.Changed`. |
 | `Runtime/MetaStorage.cs` | `MetaSave` (PlayerPrefs key `untangle.meta.v1`), `MetaData` (reads `Resources/Meta/*.json`), `GameWallet` (coins/diamonds in the game save). |
 | `Editor/Meta/MetaDebugMenu.cs` | **Untangle > Debug > Reset Meta Data** and **Log Meta Save**. |
 
@@ -133,7 +135,7 @@ meta bug can't stop a move, a win or an ad. All hooks reset on play (domain relo
 
 **Linked to:**
 - **Module 1** (rules) and **Module 2** (data files, read with `Resources.Load`).
-- **Module 3** (hooks): listens to every `GameSignals` event; provides `ToolWallet` and `SkipInterstitials`.
+- **Module 3** (hooks): listens to every `GameSignals` event; provides `ToolWallet` and `AdService.NoAds`.
 - **The game save** (`Save.Data`), read and written in two places only: `GameWallet` (coins/diamonds for rewards and shop prices)
   and the one-time seed of `Save.Data.completed` into `levelsSolved`. Nothing else in the game save is read or changed.
 - **`Levels.Current`** (game): the player's next level, used for the quest `minLevel` filter.

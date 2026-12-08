@@ -21,8 +21,11 @@ namespace Untangle.Game
         static AdConfig config;
         static bool bannerOnScreen;
 
+        const string PlayTimeKey = "untangle.ads.playSinceAd";
+        static float playSinceAd = -1f;   // -1 = not read from PlayerPrefs yet
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { Showing = false; NoAds = null; provider = null; config = null; bannerOnScreen = false; }
+        static void ResetStatics() { Showing = false; NoAds = null; provider = null; config = null; bannerOnScreen = false; playSinceAd = -1f; }
 
         /// Called once by App.Awake.
         public static void Init()
@@ -51,6 +54,51 @@ namespace Untangle.Game
             catch (Exception e) { Debug.LogException(e); return false; }
         }
 
+        // ------------------------------------------------------------ interstitial pacing
+
+        /// Seconds of gameplay since the last full-screen ad (interstitial or rewarded). It isn't tied to one level:
+        /// leaving to Home or closing the app doesn't reset it, only an ad does.
+        public static float PlaySinceAd
+        {
+            get
+            {
+                if (playSinceAd < 0f) playSinceAd = Mathf.Max(0f, PlayerPrefs.GetFloat(PlayTimeKey, 0f));
+                return playSinceAd;
+            }
+        }
+
+        /// GameScreen adds its gameplay time every frame.
+        public static void AddPlayTime(float dt) { if (dt > 0f) playSinceAd = PlaySinceAd + dt; }
+
+        /// Writes the play time to disk. App calls it when the app goes to the background or quits.
+        public static void SavePlayTime()
+        {
+            PlayerPrefs.SetFloat(PlayTimeKey, PlaySinceAd);
+            PlayerPrefs.Save();
+        }
+
+        /// A natural break (win > Next/Replay, Retry, Restart, Pause > Home). Plays an interstitial when the level is past
+        /// Economy.NoInterstitialUpToLevel and Economy.InterstitialEverySeconds of play went by since the last ad;
+        /// otherwise onDone runs at once. onDone always runs exactly once.
+        public static void InterstitialBreak(string placement, int level, Action onDone)
+        {
+            if (level <= Economy.NoInterstitialUpToLevel)
+            {
+                Debug.Log($"[Untangle] Ads: break {placement} · level {level} · no interstitial in the first {Economy.NoInterstitialUpToLevel} levels");
+                onDone?.Invoke();
+                return;
+            }
+            float t = PlaySinceAd;
+            if (t < Economy.InterstitialEverySeconds)
+            {
+                Debug.Log($"[Untangle] Ads: break {placement} · {t:0}s since last ad, needs {Economy.InterstitialEverySeconds:0}s");
+                onDone?.Invoke();
+                return;
+            }
+            ShowInterstitial(placement, onDone);
+        }
+
+        /// Plays an interstitial now if one is loaded (no pacing; the game uses InterstitialBreak).
         public static void ShowInterstitial(string placement, Action onDone)
         {
             if (NoAdsOn()) { Debug.Log($"[Untangle] Ads: interstitial skipped (no ads) · {placement}"); onDone?.Invoke(); return; }
@@ -88,6 +136,8 @@ namespace Untangle.Game
         static void Begin(string kind, string placement)
         {
             Showing = true;
+            playSinceAd = 0f;   // any full-screen ad (rewarded too) restarts the interstitial clock
+            SavePlayTime();
             RefreshBanner();   // no banner over or under a full-screen ad
             Feedback.Duck(true, mute: true);
             Debug.Log($"[Untangle] Ads: show {kind} · {placement}");
@@ -105,9 +155,10 @@ namespace Untangle.Game
 
         // ------------------------------------------------------------ banner
 
-        // Rules: the banner shows only while the game screen is on top with nothing over it (no sheet: pause, win,
-        // out of moves, mechanic intros...; no full-screen ad). Not on Home, Level Select, How to Play or the meta
-        // screens. Never with Remove ads.
+        // Rules: the banner shows while the game screen is on top, sheets included (pause, win, out of moves,
+        // mechanic intros... sit above it in the safe area), so it isn't hidden and shown again: on Android each
+        // hide/show resizes the window and Unity rebuilds its surface, a visible stutter. Hidden during a full-screen
+        // ad. Not on Home, Level Select, How to Play or the meta screens. Never with Remove ads.
         static bool BannerEnabled => config != null && config.banner && provider != null && !NoAdsOn();
 
         /// Screen pixels to keep free at the bottom of the safe area for the banner (0 = no banner).
@@ -122,7 +173,7 @@ namespace Untangle.Game
             }
         }
 
-        /// App reports every frame whether the game screen is on top with no sheet over it.
+        /// App reports every frame whether the game screen is on top (sheets over it don't count).
         public static void SetBannerOnScreen(bool onScreen)
         {
             if (onScreen == bannerOnScreen) return;

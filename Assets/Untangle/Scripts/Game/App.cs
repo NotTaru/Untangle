@@ -16,6 +16,9 @@ namespace Untangle.Game
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => I = null;
         void OnDestroy() { if (I == this) I = null; DOTween.KillAll(); }
+        // the interstitial clock survives the app being closed (AdService.InterstitialBreak)
+        void OnApplicationPause(bool paused) { if (paused) AdService.SavePlayTime(); }
+        void OnApplicationQuit() => AdService.SavePlayTime();
 
         [Header("Canvas")]
         [SerializeField] Canvas canvas;
@@ -72,7 +75,8 @@ namespace Untangle.Game
 
         void Update()
         {
-            AdService.SetBannerOnScreen(current == game && !SheetOpen);
+            // the banner stays up under sheets too: every hide/show resizes the Android window, which stutters
+            AdService.SetBannerOnScreen(current == game);
             if (Screen.safeArea != lastSafe || lastSize.x != Screen.width || lastSize.y != Screen.height
                 || Mathf.Abs(AdService.BannerReservePx - lastBanner) > 0.5f) ApplySafeArea();
             if (UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.escapeKey.wasPressedThisFrame) Back();

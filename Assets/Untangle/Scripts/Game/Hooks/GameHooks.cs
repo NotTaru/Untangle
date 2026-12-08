@@ -9,6 +9,9 @@ namespace Untangle.Game
 
     public enum ToolKind { Undo, Hint, Eraser }
 
+    /// What the player picked on Out of Moves. Undo continues the attempt; Retry and Dismiss (X, tap outside, Back) restart it.
+    public enum OutOfMovesChoice { Undo, Retry, Dismiss }
+
     public struct LevelWinInfo
     {
         public int level;
@@ -43,6 +46,10 @@ namespace Untangle.Game
         public static event Action<LevelWinInfo> LevelWon;
         /// Out of moves. Arg: level id.
         public static event Action<int> LevelLost;
+        /// The player picked an option on Out of Moves. Args: level id, choice.
+        public static event Action<int, OutOfMovesChoice> OutOfMovesChosen;
+        /// The player left a level before finishing it (Pause > Home). Arg: level id.
+        public static event Action<int> LevelExited;
         /// Coins or diamonds added. Args: diamonds?, amount, source (e.g. "first_win", "meta").
         public static event Action<bool, int, string> CurrencyEarned;
         /// Coins or diamonds spent. Args: diamonds?, amount, item (e.g. "undo", "meta_shop").
@@ -54,6 +61,7 @@ namespace Untangle.Game
         static void ResetStatics()
         {
             AttemptStarted = null; MoveCommitted = null; ToolUsed = null; LevelWon = null; LevelLost = null;
+            OutOfMovesChosen = null; LevelExited = null;
             CurrencyEarned = null; CurrencySpent = null; AdImpression = null;
         }
 
@@ -62,6 +70,8 @@ namespace Untangle.Game
         internal static void RaiseToolUsed(ToolKind t) => Safe(ToolUsed, d => ((Action<ToolKind>)d)(t));
         internal static void RaiseLevelWon(LevelWinInfo info) => Safe(LevelWon, d => ((Action<LevelWinInfo>)d)(info));
         internal static void RaiseLevelLost(int level) => Safe(LevelLost, d => ((Action<int>)d)(level));
+        internal static void RaiseOutOfMovesChosen(int level, OutOfMovesChoice choice) => Safe(OutOfMovesChosen, d => ((Action<int, OutOfMovesChoice>)d)(level, choice));
+        internal static void RaiseLevelExited(int level) => Safe(LevelExited, d => ((Action<int>)d)(level));
         internal static void RaiseCurrencyEarned(bool diamonds, int amount, string source) => Safe(CurrencyEarned, d => ((Action<bool, int, string>)d)(diamonds, amount, source));
         internal static void RaiseCurrencySpent(bool diamonds, int amount, string item) => Safe(CurrencySpent, d => ((Action<bool, int, string>)d)(diamonds, amount, item));
         internal static void RaiseAdImpression(AdImpressionInfo info) => Safe(AdImpression, d => ((Action<AdImpressionInfo>)d)(info));
