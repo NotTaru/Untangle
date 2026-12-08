@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0a28bb5b2a64c694a9989ef0f91d4263, type: 3}
+  m_Name: UIPrefabs
+  m_EditorClassIdentifier: Assembly-CSharp::Untangle.Game.UIPrefabs
+  pause: {fileID: 1101659534214748584, guid: 6ce730cef8d28a14bbe9b39174a15c76, type: 3}
+  settings: {fileID: 1458999050724722897, guid: 40b991b2e2c90f242b188a1d112a06ad, type: 3}
+  outOfMoves: {fileID: 1019554019904999885, guid: 095ad2babe24c9644a2f124df51b7407, type: 3}
+  win: {fileID: 880827192919070124, guid: 225c48a06864fe748b867b21dd2cece3, type: 3}
+  needCoins: {fileID: 7030498568820500569, guid: 735f1b608ac19f54f947f51ad108b0f1, type: 3}
+  diamonds: {fileID: 2894419533466611058, guid: 6d6bcb6b4d1dfc440bfdf8a44da6f6ef, type: 3}
+  mechanicIntro: {fileID: 1976259032459144926, guid: 706e025f1420d2e40956d14df0c74d0c, type: 3}
+  toast: {fileID: 5776356824879609615, guid: b4a0860118f59994091ccb5633ad3e6d, type: 3}
+  adOverlay: {fileID: 2782851477688321165, guid: decbc75b63826b94ba203329f193b536, type: 3}
+  yarn: {fileID: 2415750848223253154, guid: 0e0562a0550772b428fb3cdc7334c2a6, type: 3}
+  slotNormal: {fileID: 1705212333787639197, guid: bca07e610a43e3644801fbd9412d4544, type: 3}
+  slotSwitch: {fileID: 7830017886815298342, guid: c54664df24425a04984bb52e11e58c56, type: 3}
+  slotThin: {fileID: 2075417561594920497, guid: cb4a54025b3f6be40893914a75c1ec85, type: 3}
+  wire: {fileID: 4208789170569062401, guid: ebbf1fd1fbb3b574984cab46a5c97360, type: 3}
+  obstacle: {fileID: 388643157333352171, guid: 2552cc4e3782ed94986b92d3daf3fb63, type: 3}

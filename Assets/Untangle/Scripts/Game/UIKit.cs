@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using DG.Tweening;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -30,30 +31,39 @@ namespace Untangle.Game
         public static readonly Color Amber = Hex("FFB23F");
         public static readonly Color Scrim = new Color(0.35f, 0.24f, 0.21f, 0.45f);
         public static readonly Color Deco = Hex("FFE6EC");
+        // Figma "Untangle / Colors" tokens used by the hand-built prefabs
+        public static readonly Color Shadow = Hex("EAD3C6");        // drop shadow under cards and buttons
+        public static readonly Color PinkShadow = Hex("E3587F");
+        public static readonly Color MintShadow = Hex("3FB394");
+        public static readonly Color Locked = Hex("EFE4DC");        // neutral/locked
+        public static readonly Color LockedShadow = Hex("E2D3C8");
+        public static readonly Color BoardShadow = Hex("F0D9CC");
+        public static readonly Color StitchDash = Hex("F2D6C8");
+        public static readonly Color PinkBg = Hex("FFE6EC");        // bg/pink
+        public static readonly Color DangerBg = Hex("FFF0F2");
+        public static readonly Color SuccessBg = Hex("EEFBF4");
+        public static readonly Color WarningBg = Hex("FFF3DC");
+        public static readonly Color WarningLine = Hex("FFCC80");
+        public static readonly Color WarningFg = Hex("DE8714");
+        public static readonly Color DiamondLight = Hex("D6EEFF");
+        public static readonly Color GradientTop = Hex("FFE3EA");   // screen background: FFE3EA -> FFF6EC at 55%
+        public static readonly Color NoteYellow = Hex("FFF0C7");
     }
 
-    /// Sprites exported from Figma (Assets/Untangle/Resources/Sprites). Built at runtime so import settings never matter.
+    /// Sprites exported from Figma (Assets/Untangle/Resources/Sprites), imported as Sprite assets by UntangleSpriteImporter
+    /// (ui_round carries its 9-slice border). Prefabs reference them directly; runtime code loads them by name.
     public static class Art
     {
         static readonly Dictionary<string, Sprite> cache = new Dictionary<string, Sprite>();
-        static readonly Dictionary<string, Vector4> borders = new Dictionary<string, Vector4>
-        {
-            { "ui_round", new Vector4(42, 42, 42, 42) },
-        };
 
-        // Play mode can start without a domain reload: drop sprites destroyed at the end of the last session
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => cache.Clear();
 
         public static Sprite Get(string name)
         {
-            if (cache.TryGetValue(name, out var s)) return s;
-            var tex = Resources.Load<Texture2D>("Sprites/" + name);
-            if (tex == null) { Debug.LogWarning("[Untangle] Missing sprite " + name); cache[name] = null; return null; }
-            tex.wrapMode = TextureWrapMode.Clamp;
-            borders.TryGetValue(name, out var border);
-            s = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, border);
-            s.name = name;
+            if (cache.TryGetValue(name, out var s) && s != null) return s;
+            s = Resources.Load<Sprite>("Sprites/" + name);
+            if (s == null) Debug.LogWarning("[Untangle] Missing sprite " + name);
             cache[name] = s;
             return s;
         }
@@ -61,23 +71,26 @@ namespace Untangle.Game
         public static Sprite Yarn(string state, string color) => Get(state == "Locked" ? "yarn_Locked_Grey" : $"yarn_{state}_{color}");
     }
 
+    /// TMP font assets made from the Figma fonts (Resources/Fonts/*.ttf). Fredoka falls back to Nunito ExtraBold, and all
+    /// three fall back to LiberationSans for symbols the Figma fonts lack (∞ in Fredoka, →, ●).
     public static class Fonts
     {
-        static Font title, body, bodyHeavy;
+        static TMP_FontAsset title, body, bodyHeavy;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() { title = body = bodyHeavy = null; }
-        public static Font Title => title ? title : (title = Load("Fonts/Fredoka-Bold"));
-        public static Font Body => body ? body : (body = Load("Fonts/Nunito-Bold"));
-        public static Font Heavy => bodyHeavy ? bodyHeavy : (bodyHeavy = Load("Fonts/Nunito-ExtraBold"));
-        static Font Load(string path)
+        public static TMP_FontAsset Title => title ? title : (title = Load("Fonts/Fredoka-Bold SDF"));
+        public static TMP_FontAsset Body => body ? body : (body = Load("Fonts/Nunito-Bold SDF"));
+        public static TMP_FontAsset Heavy => bodyHeavy ? bodyHeavy : (bodyHeavy = Load("Fonts/Nunito-ExtraBold SDF"));
+        static TMP_FontAsset Load(string path)
         {
-            var f = Resources.Load<Font>(path);
-            if (f == null) { Debug.LogWarning("[Untangle] Missing font " + path); f = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); }
+            var f = Resources.Load<TMP_FontAsset>(path);
+            if (f == null) { Debug.LogWarning("[Untangle] Missing font asset " + path); f = TMP_Settings.defaultFontAsset; }
             return f;
         }
     }
 
-    /// Small factory for building the uGUI hierarchy in code (positions follow the 390 x 844 Figma frames).
+    /// Small uGUI factory for what is still created at runtime: crossing markers, flying coins, confetti, sparkles, tooltips,
+    /// the hint overlay and "-N" / "+N" floaters. Everything else on screen is a hand-built prefab (Assets/Untangle/Prefabs).
     public static class UI
     {
         public static RectTransform Rect(Transform parent, string name)
@@ -96,35 +109,6 @@ namespace Untangle.Game
             return rt;
         }
 
-        /// Place using Figma frame coordinates (x, y = top-left of the element inside a 390-wide column, anchored to the top).
-        public static RectTransform Top(RectTransform rt, float x, float y, float w, float h)
-        {
-            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
-            rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.sizeDelta = new Vector2(w, h);
-            rt.anchoredPosition = new Vector2(x + w / 2f - 195f, -(y + h / 2f));
-            return rt;
-        }
-
-        /// Same, but anchored to the bottom of the column; y is still the Figma top coordinate in an 844-tall frame.
-        public static RectTransform Bottom(RectTransform rt, float x, float y, float w, float h, float frameH = 844f)
-        {
-            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0f);
-            rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.sizeDelta = new Vector2(w, h);
-            rt.anchoredPosition = new Vector2(x + w / 2f - 195f, frameH - (y + h / 2f));
-            return rt;
-        }
-
-        public static RectTransform Center(RectTransform rt, float x, float y, float w, float h)
-        {
-            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
-            rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.sizeDelta = new Vector2(w, h);
-            rt.anchoredPosition = new Vector2(x, y);
-            return rt;
-        }
-
         public static Image Img(Transform parent, string name, Sprite sprite, Color color, float w = 0, float h = 0, bool raycast = false)
         {
             var rt = Rect(parent, name);
@@ -137,6 +121,7 @@ namespace Untangle.Game
         public static Image Icon(Transform parent, string name, string sprite, float w, float h = 0) =>
             Img(parent, name, Art.Get(sprite), Color.white, w, h > 0 ? h : w);
 
+        /// Rounded rectangle from the 9-sliced ui_round sprite; radius in Figma px.
         public static Image Round(Transform parent, string name, Color color, float radius, bool raycast = false)
         {
             var img = Img(parent, name, Art.Get("ui_round"), color, 0, 0, raycast);
@@ -145,93 +130,39 @@ namespace Untangle.Game
             return img;
         }
 
-        public static Text Txt(Transform parent, string text, float size, Color color, Font font = null, TextAnchor align = TextAnchor.MiddleCenter, string name = "Text")
+        public static TextMeshProUGUI Txt(Transform parent, string text, float size, Color color, TMP_FontAsset font = null, TextAnchor align = TextAnchor.MiddleCenter, string name = "Text")
         {
             var rt = Rect(parent, name);
-            var t = rt.gameObject.AddComponent<Text>();
+            var t = rt.gameObject.AddComponent<TextMeshProUGUI>();
             t.font = font ? font : Fonts.Body;
-            t.text = text; t.fontSize = Mathf.RoundToInt(size); t.color = color; t.alignment = align;
-            t.horizontalOverflow = HorizontalWrapMode.Overflow; t.verticalOverflow = VerticalWrapMode.Overflow;
+            t.text = text; t.fontSize = size; t.color = color; t.alignment = Align(align);
+            t.textWrappingMode = TextWrappingModes.NoWrap; t.overflowMode = TextOverflowModes.Overflow;
             t.raycastTarget = false;
-            t.supportRichText = true;
+            t.richText = true;
             return t;
         }
 
-        public static Text Wrap(Text t, float width)
+        public static TextAlignmentOptions Align(TextAnchor a) => a switch
         {
-            t.horizontalOverflow = HorizontalWrapMode.Wrap;
-            t.rectTransform.sizeDelta = new Vector2(width, t.rectTransform.sizeDelta.y);
-            t.lineSpacing = 1.05f;
-            return t;
-        }
+            TextAnchor.UpperLeft => TextAlignmentOptions.TopLeft,
+            TextAnchor.UpperCenter => TextAlignmentOptions.Top,
+            TextAnchor.UpperRight => TextAlignmentOptions.TopRight,
+            TextAnchor.MiddleLeft => TextAlignmentOptions.Left,
+            TextAnchor.MiddleRight => TextAlignmentOptions.Right,
+            TextAnchor.LowerLeft => TextAlignmentOptions.BottomLeft,
+            TextAnchor.LowerCenter => TextAlignmentOptions.Bottom,
+            TextAnchor.LowerRight => TextAlignmentOptions.BottomRight,
+            _ => TextAlignmentOptions.Center,
+        };
 
         public static CanvasGroup Group(GameObject go) { var g = go.GetComponent<CanvasGroup>(); return g != null ? g : go.AddComponent<CanvasGroup>(); }
 
-        public static Button Button(Image target, Action onClick)
+        /// Runtime wiring for a button that lives in a prefab: tap sound, then the action.
+        public static Button Bind(Button b, Action onClick)
         {
-            var b = target.gameObject.AddComponent<Button>();
-            b.transition = Selectable.Transition.None;
-            b.targetGraphic = target;
-            target.raycastTarget = true;
             b.onClick.AddListener(() => { Feedback.Tap(); onClick?.Invoke(); });
-            target.gameObject.AddComponent<PressScale>();
             return b;
         }
-
-        public enum Style { Primary, Secondary, Mint, Ghost }
-
-        /// Pill button like the Figma "Button" component.
-        public static Button Pill(Transform parent, string label, Style style, Action onClick, float fontSize = 19, string name = "Button")
-        {
-            Color fill = style == Style.Primary ? Palette.Pink : style == Style.Mint ? Palette.Mint : Color.white;
-            Color shade = style == Style.Primary ? Palette.PinkDark : style == Style.Mint ? Palette.MintDark : Palette.Border;
-            Color text = style == Style.Secondary || style == Style.Ghost ? Palette.Text : Color.white;
-            var root = Round(parent, name, shade, 29, true);
-            var face = Round(root.transform, "Face", fill, 29);
-            Stretch(face.rectTransform, 0, 0, 0, 4);
-            var t = Txt(face.transform, label, fontSize, text, Fonts.Title, TextAnchor.MiddleCenter, "Label");
-            Stretch(t.rectTransform);
-            return Button(root, onClick);
-        }
-
-        public static Image Circle(Transform parent, string name, Color color, float size, bool raycast = false) =>
-            Img(parent, name, Art.Get("ui_circle"), color, size, size, raycast);
-
-        /// White round icon button (Pause, Back, Close...).
-        public static Button IconButton(Transform parent, string icon, Action onClick, float size = 48, string name = "IconButton")
-        {
-            var shadow = Circle(parent, name, Palette.Border, size, true);
-            var face = Circle(shadow.transform, "Face", Color.white, size);
-            face.rectTransform.anchoredPosition = new Vector2(0, 2);
-            face.rectTransform.sizeDelta = new Vector2(size, size - 3);
-            Icon(face.transform, "Icon", icon, size * 0.5f);
-            return Button(shadow, onClick);
-        }
-
-        public static void Deco(Transform parent)
-        {
-            void D(float x, float y, float s) { var c = Circle(parent, "Deco", Palette.Deco, s); Top(c.rectTransform, x, y, s, s); c.color = new Color(Palette.Deco.r, Palette.Deco.g, Palette.Deco.b, 0.8f); }
-            D(300, 90, 80); D(4, 274, 52); D(342, 602, 36); D(-10, 730, 60);
-        }
-
-        public static Image Scrim(Transform parent, Action onTap = null)
-        {
-            var s = Img(parent, "Scrim", Art.Get("ui_round"), Palette.Scrim, 0, 0, true);
-            s.type = Image.Type.Sliced; s.pixelsPerUnitMultiplier = 100;
-            Stretch(s.rectTransform, -400, -400, -400, -400);
-            if (onTap != null) { var b = s.gameObject.AddComponent<Button>(); b.transition = Selectable.Transition.None; b.onClick.AddListener(() => onTap()); }
-            return s;
-        }
-    }
-
-    /// Press feedback: scale to 0.92 and spring back.
-    public class PressScale : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
-    {
-        public float pressed = 0.92f;
-        Vector3 baseScale = Vector3.one;
-        void Awake() { baseScale = transform.localScale; }
-        public void OnPointerDown(PointerEventData e) { transform.DOKill(); transform.DOScale(baseScale * pressed, 0.08f).SetUpdate(true); }
-        public void OnPointerUp(PointerEventData e) { transform.DOKill(); transform.DOScale(baseScale, 0.25f).SetEase(Ease.OutBack).SetUpdate(true); }
     }
 
     public static class Tw
@@ -241,7 +172,7 @@ namespace Untangle.Game
         public static Tween Fade(Graphic g, float to, float d) => DOTween.To(() => g.color.a, a => { var c = g.color; c.a = a; g.color = c; }, to, d).SetTarget(g);
         public static Tween Tint(Graphic g, Color to, float d) => DOTween.To(() => g.color, c => g.color = c, to, d).SetTarget(g);
         public static Tween Size(RectTransform rt, Vector2 to, float d) => DOTween.To(() => rt.sizeDelta, v => rt.sizeDelta = v, to, d).SetTarget(rt);
-        public static Tween Number(Text t, int from, int to, float d) =>
+        public static Tween Number(TMP_Text t, int from, int to, float d) =>
             DOTween.To(() => (float)from, v => t.text = Mathf.RoundToInt(v).ToString("#,0"), to, d).SetTarget(t);
 
         public static Sequence Shake(Transform t, float px = 4, int times = 3, float dur = 0.24f)

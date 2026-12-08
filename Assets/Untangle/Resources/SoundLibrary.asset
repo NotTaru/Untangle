@@ -1,0 +1,120 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0ae0f7b9a4acd2d41bcaed99f026b085, type: 3}
+  m_Name: SoundLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::Untangle.Game.SoundLibrary
+  pickUp:
+    clip: {fileID: 8300000, guid: c01e550912843b0468a533370ed2be64, type: 3}
+    volume: 1
+    varyPitch: 1
+  putDown:
+    clip: {fileID: 8300000, guid: ec0a735ddaa52154cbaae5be65a8ede3, type: 3}
+    volume: 1
+    varyPitch: 1
+  hoverSlot:
+    clip: {fileID: 8300000, guid: 3197388497ea4d64395bbc285b153da0, type: 3}
+    volume: 1
+    varyPitch: 1
+  landInSlot:
+    clip: {fileID: 8300000, guid: 5116a6f30f45e2843a68563f97e89948, type: 3}
+    volume: 1
+    varyPitch: 1
+  refused:
+    clip: {fileID: 8300000, guid: a5d0ce93c57db804694e46f979c54fdc, type: 3}
+    volume: 1
+    varyPitch: 0
+  uncross:
+    clip: {fileID: 8300000, guid: 2f75277e55ce5904e868b71906dc9656, type: 3}
+    volume: 1
+    varyPitch: 0
+  cross:
+    clip: {fileID: 8300000, guid: 1373119f2f1de5347a625f84609f05b3, type: 3}
+    volume: 1
+    varyPitch: 0
+  mochiDisturbed:
+    clip: {fileID: 8300000, guid: f34f9e59c306d0f4fb195ed07d0892f1, type: 3}
+    volume: 1
+    varyPitch: 0
+  laceTears:
+    clip: {fileID: 8300000, guid: 3ed1638966a61b446b4b9b8f04ad5db7, type: 3}
+    volume: 1
+    varyPitch: 0
+  unlock:
+    clip: {fileID: 8300000, guid: 391ec403b7db0f54b898e4677ec741b0, type: 3}
+    volume: 1
+    varyPitch: 0
+  switchPressed:
+    clip: {fileID: 8300000, guid: ea430ba45624fe442a474e3a16b25ca1, type: 3}
+    volume: 1
+    varyPitch: 0
+  fallAsleep:
+    clip: {fileID: 8300000, guid: d7456e7a90ce6d6418b4087a7551c7f6, type: 3}
+    volume: 1
+    varyPitch: 0
+  undoRestart:
+    clip: {fileID: 8300000, guid: 2b327f608022029449106255a1382cba, type: 3}
+    volume: 1
+    varyPitch: 0
+  hintBought:
+    clip: {fileID: 8300000, guid: 57e4b1a213c89914599059fc708625ba, type: 3}
+    volume: 1
+    varyPitch: 0
+  eraser:
+    clip: {fileID: 8300000, guid: eafb98c0ccda8a643823ba4480de5d21, type: 3}
+    volume: 1
+    varyPitch: 0
+  spend:
+    clip: {fileID: 8300000, guid: aed8f41731b73e8409dfea2a728a610a, type: 3}
+    volume: 1
+    varyPitch: 0
+  coinsLand:
+    clip: {fileID: 8300000, guid: a71573e6356d2cf48badea6925f6a7d6, type: 3}
+    volume: 1
+    varyPitch: 0
+  movesLeftWarn:
+    clip: {fileID: 8300000, guid: d815029e26bc64a41bb37b26fca1b5eb, type: 3}
+    volume: 1
+    varyPitch: 0
+  win:
+    clip: {fileID: 8300000, guid: 69065004ac0058747aa979c10c8dfcb1, type: 3}
+    volume: 1
+    varyPitch: 0
+  confetti:
+    clip: {fileID: 8300000, guid: 2fac6f122891e354d91baa4c0c843469, type: 3}
+    volume: 1
+    varyPitch: 0
+  lose:
+    clip: {fileID: 8300000, guid: 2ed43360605cf0f46a1166c843c04740, type: 3}
+    volume: 1
+    varyPitch: 0
+  tap:
+    clip: {fileID: 8300000, guid: 29e9b1dd2c97a4748b516fe2141851ea, type: 3}
+    volume: 1
+    varyPitch: 1
+  sheetOpen:
+    clip: {fileID: 8300000, guid: 5131a88da019c704788e4a70fc59dac8, type: 3}
+    volume: 1
+    varyPitch: 0
+  sheetClose:
+    clip: {fileID: 8300000, guid: ecc669405b365524aa3c978d6d1995c0, type: 3}
+    volume: 1
+    varyPitch: 0
+  toast:
+    clip: {fileID: 8300000, guid: 453d9f1d50dd85f458df92cf716ce5a1, type: 3}
+    volume: 1
+    varyPitch: 0
+  swipe:
+    clip: {fileID: 8300000, guid: 62c85b22865262e4f8d1410d2f893e94, type: 3}
+    volume: 1
+    varyPitch: 0
+  menu: {fileID: 8300000, guid: 7f5e5eda038d2864e8630127ccbde574, type: 3}
+  game: {fileID: 8300000, guid: 5dace79f65458e946828a2a7a39ec034, type: 3}

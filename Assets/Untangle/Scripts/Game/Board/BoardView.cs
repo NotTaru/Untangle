@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using DG.Tweening;
 using Untangle.Core;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -21,15 +22,18 @@ namespace Untangle.Game
         void OnMoveRefused(MoveResult result);
     }
 
-    /// The 342 x 412 board. Draws slots, wires, crossing dots, obstacles and yarn, and turns drags/taps into moves.
+    /// The 342 x 412 board. The card and its layers are part of Gameplay.prefab; slots, yarn, wires and Mochi are
+    /// instantiated per level from Prefabs/Board. Draws crossing dots and overlays, and turns drags/taps into moves.
     public class BoardView : MonoBehaviour, IPointerClickHandler
     {
         public const float W = 342f, H = 412f;
         public IBoardHost host;
-        public RectTransform Content { get; private set; }
-        public BoardFx Fx { get; private set; }
-
-        RectTransform slotLayer, threadLayer, wireLayer, obstacleLayer, markerLayer, yarnLayer, overlayLayer;
+        [SerializeField] RectTransform content;
+        [SerializeField] BoardFx fx;
+        [SerializeField] RectTransform slotLayer, obstacleLayer, threadLayer, wireLayer, markerLayer, yarnLayer, overlayLayer;
+        public RectTransform Content => content;
+        public BoardFx Fx => fx;
+        UIPrefabs P => App.I.Prefabs;
         Board model;
         SlotView[] slots;
         YarnView[] yarns;
@@ -48,7 +52,7 @@ namespace Untangle.Game
         int tintedWire = -1; WireStyle tintedWas;   // a still wire the held ball would land on, shown red while hovering
         readonly List<Image> previewMarkers = new List<Image>();
         const string DragHint = "Green = open. Red shows what a drop would cross.";
-        RectTransform tooltip; Text tooltipText;
+        RectTransform tooltip; TMP_Text tooltipText;
         RectTransform hintRoot;
         bool solvedLook;
 
@@ -56,46 +60,6 @@ namespace Untangle.Game
         public SlotView Slot(int i) => slots[i];
         public static Vector2 ToUI(Vec2 p) => new Vector2(p.x, -p.y);
         public Vector2 SlotUI(int s) => ToUI(model.slotPos[s]);
-
-        public static BoardView Create(Transform parent, IBoardHost host)
-        {
-            var rt = UI.Rect(parent, "Board");
-            rt.sizeDelta = new Vector2(W, H);
-            var v = rt.gameObject.AddComponent<BoardView>();
-            v.host = host;
-            // card with stitched edge (Figma "Stitch")
-            var shade = UI.Round(rt, "Shadow", new Color(0.91f, 0.81f, 0.76f, 1f), 30, true);
-            UI.Stretch(shade.rectTransform, 0, 4, 0, -6);
-            var card = UI.Round(rt, "Card", Palette.Board, 30);
-            UI.Stretch(card.rectTransform);
-            var stitch = UI.Round(rt, "Stitch", Palette.Stitch, 22);
-            UI.Stretch(stitch.rectTransform, 10, 10, 10, 10);
-            var inner = UI.Round(stitch.transform, "Inner", Palette.Board, 21);
-            UI.Stretch(inner.rectTransform, 1.5f, 1.5f, 1.5f, 1.5f);
-
-            v.Content = UI.Rect(rt, "Content");
-            v.Content.anchorMin = v.Content.anchorMax = new Vector2(0, 1);
-            v.Content.pivot = new Vector2(0, 1);
-            v.Content.sizeDelta = new Vector2(W, H);
-            v.Content.anchoredPosition = Vector2.zero;
-            v.slotLayer = Layer(v.Content, "Slots");
-            v.obstacleLayer = Layer(v.Content, "Obstacles");
-            v.threadLayer = Layer(v.Content, "Threads");
-            v.wireLayer = Layer(v.Content, "Wires");
-            v.markerLayer = Layer(v.Content, "Markers");
-            v.yarnLayer = Layer(v.Content, "Yarn");
-            v.overlayLayer = Layer(v.Content, "Overlay");
-            v.Fx = BoardFx.Create(Layer(v.Content, "Fx"));
-            return v;
-        }
-
-        static RectTransform Layer(RectTransform parent, string name)
-        {
-            var l = UI.Rect(parent, name);
-            l.anchorMin = l.anchorMax = new Vector2(0, 1); l.pivot = new Vector2(0, 1);
-            l.sizeDelta = new Vector2(W, H); l.anchoredPosition = Vector2.zero;
-            return l;
-        }
 
         // ---------------------------------------------------------------- build / render
 
@@ -107,22 +71,22 @@ namespace Untangle.Game
             dragYarn = selected = hoverSlot = -1; options = null; previewEval = null; flaggedYarn = -1; tintedWire = -1;
 
             slots = new SlotView[board.SlotCount];
-            for (int i = 0; i < slots.Length; i++) slots[i] = SlotView.Create(this, slotLayer, i, board.slotType[i], SlotUI(i));
+            for (int i = 0; i < slots.Length; i++) slots[i] = Instantiate(P.Slot(board.slotType[i]), slotLayer).Setup(this, i, board.slotType[i], SlotUI(i));
 
             obstacles = new ObstacleView[board.obstacles.Length];
-            for (int i = 0; i < obstacles.Length; i++) obstacles[i] = ObstacleView.Create(obstacleLayer, ToUI(board.obstacles[i].c), board.obstacles[i].r);
+            for (int i = 0; i < obstacles.Length; i++) obstacles[i] = Instantiate(P.obstacle, obstacleLayer).Setup(ToUI(board.obstacles[i].c), board.obstacles[i].r);
 
             wires = new WireView[board.wires.Length];
-            for (int i = 0; i < wires.Length; i++) wires[i] = WireView.Create(wireLayer, $"Wire {board.yarnId[board.wires[i].a]}{board.yarnId[board.wires[i].b]}");
+            for (int i = 0; i < wires.Length; i++) { wires[i] = Instantiate(P.wire, wireLayer); wires[i].name = $"Wire {board.yarnId[board.wires[i].a]}{board.yarnId[board.wires[i].b]}"; }
 
             yarns = new YarnView[board.YarnCount];
-            for (int i = 0; i < yarns.Length; i++) yarns[i] = YarnView.Create(this, yarnLayer, i, board.yarnColor[i], ToUI(board.YarnPos(s, i)));
+            for (int i = 0; i < yarns.Length; i++) yarns[i] = Instantiate(P.yarn, yarnLayer).Setup(this, i, board.yarnColor[i], ToUI(board.YarnPos(s, i)));
 
             // switch threads (pink dashed) and twin threads (thin lavender)
             for (int sl = 0; sl < board.SlotCount; sl++)
                 foreach (int y in board.switchUnlocks[sl])
                 {
-                    var w = WireView.Create(threadLayer, "SwitchThread", 2f);
+                    var w = Thread("SwitchThread");
                     w.SetStyle(WireStyle.Preview, false);
                     foreach (var img in w.GetComponentsInChildren<Image>()) img.color = new Color(Palette.Pink.r, Palette.Pink.g, Palette.Pink.b, img.name == "Dash" ? 0.9f : 0f);
                     threads.Add((w, -1 - sl, y, false));
@@ -132,13 +96,21 @@ namespace Untangle.Game
                 int p = s.twin[y];
                 if (p > y)
                 {
-                    var w = WireView.Create(threadLayer, "TwinThread", 2f);
+                    var w = Thread("TwinThread");
                     foreach (var img in w.GetComponentsInChildren<Image>()) img.color = img.name == "Body" ? new Color(Palette.WireNormal.r, Palette.WireNormal.g, Palette.WireNormal.b, 0.75f) : Color.clear;
                     threads.Add((w, y, p, true));
                 }
             }
             HideTooltip(); ClearHint();
             Render(s, board.Evaluate(s), false);
+        }
+
+        WireView Thread(string name)
+        {
+            var w = Instantiate(P.wire, threadLayer);
+            w.name = name;
+            w.SetWidth(2f);
+            return w;
         }
 
         static void Clear(Transform t) { for (int i = t.childCount - 1; i >= 0; i--) Object.Destroy(t.GetChild(i).gameObject); }
@@ -174,7 +146,7 @@ namespace Untangle.Game
                 var style = solved ? WireStyle.Solved : e.wireRed[w] ? (blocked ? WireStyle.Blocked : WireStyle.Crossing) : WireStyle.Normal;
                 wires[w].SetStyle(style, animate, solved ? w * 0.06f : 0f);
             }
-            for (int o = 0; o < obstacles.Length; o++) obstacles[o].SetDisturbed(e.obstacleDisturbed[o], animate);
+            for (int o = 0; o < obstacles.Length; o++) { obstacles[o].SetDisturbed(e.obstacleDisturbed[o], animate); if (!animate) obstacles[o].Settle(); }
             UpdateThreads(s);
             UpdateMarkers(e, animate);
         }
@@ -218,22 +190,29 @@ namespace Untangle.Game
         void UpdateMarkers(Evaluation e, bool animate)
         {
             var keep = new HashSet<string>();
+            var added = new List<string>();
             foreach (var c in e.crossPairs)
             {
                 string k = c.w1 + "x" + c.w2; keep.Add(k);
                 var pos = ToUI(c.p);
-                if (!markers.TryGetValue(k, out var m)) { m = NewMarker("crossing_marker", 16, pos, animate); markers[k] = m; }
+                if (!markers.TryGetValue(k, out var m)) { m = NewMarker("crossing_marker", 16, pos, animate); markers[k] = m; added.Add(k); }
                 else { m.rectTransform.anchoredPosition = pos; m.enabled = true; }
             }
             foreach (var b in e.blocked)
             {
                 string k = "b" + b.wire + "x" + b.obstacle; keep.Add(k);
                 var pos = ClosestOnSegment(wires[b.wire].A, wires[b.wire].B, ToUI(model.obstacles[b.obstacle].c));
-                if (!markers.TryGetValue(k, out var m)) { m = NewMarker("blocked_marker", 20, pos, animate); markers[k] = m; }
+                if (!markers.TryGetValue(k, out var m)) { m = NewMarker("blocked_marker", 20, pos, animate); markers[k] = m; added.Add(k); }
                 else { m.rectTransform.anchoredPosition = pos; m.enabled = true; }
             }
             var dead = new List<string>();
             foreach (var kv in markers) if (!keep.Contains(kv.Key)) dead.Add(kv.Key);
+            if (animate)
+            {
+                // one sound per move, from where the markers are: the more crossings cleared at once, the higher the pling (FMOD Combo parameter)
+                if (dead.Count > 0) Feedback.PlayCombo(Cue.Uncross, dead.Count - 1, MarkersCentre(dead));
+                if (added.Count > 0) { var at = MarkersCentre(added); DOVirtual.DelayedCall(0.18f, () => Feedback.Play(Cue.Cross, 0.7f, at: at)); }
+            }
             foreach (var k in dead)
             {
                 var m = markers[k]; markers.Remove(k);
@@ -243,6 +222,14 @@ namespace Untangle.Game
                 DOTween.Sequence().Append(m.rectTransform.DOScale(0.2f, 0.18f).SetEase(Ease.InBack)).Join(Tw.Fade(m, 0f, 0.18f))
                     .OnComplete(() => Destroy(m.gameObject));
             }
+        }
+
+        /// The middle of some markers, as a UI world position (where their sound comes from).
+        Vector3 MarkersCentre(List<string> keys)
+        {
+            var sum = Vector3.zero;
+            foreach (var k in keys) sum += markers[k].rectTransform.position;
+            return sum / keys.Count;
         }
 
         Image NewMarker(string sprite, float size, Vector2 pos, bool animate)
@@ -282,12 +269,12 @@ namespace Untangle.Game
             host.OnYarnTouched(y.index);
             if (host.EraserMode) return;
             var s = host.State;
-            if (model.IsLocked(s, y.index)) { y.Wiggle(); Feedback.Play("bonk", 0.5f); return; }
-            if (model.IsAsleep(s, y.index)) { y.ShakeHead(); return; }
-            if (!model.CanMove(s, y.index)) { y.Wiggle(); return; }
+            if (model.IsLocked(s, y.index)) { y.Wiggle(); Feedback.Play(Cue.Bonk, 0.5f); return; }
+            if (model.IsAsleep(s, y.index)) { y.ShakeHead(); Feedback.Play(Cue.Bonk, 0.5f); return; }
+            if (!model.CanMove(s, y.index)) { y.Wiggle(); Feedback.Play(Cue.Bonk, 0.5f); return; }
             if (selected != y.index)
             {
-                y.Lift(true); Feedback.Play("boop", 0.6f); Feedback.Haptic("light");
+                y.Lift(true); Feedback.Play(Cue.Boop, 0.6f, at: y.transform.position); Feedback.Haptic("light");
                 ShowOptions(y.index);   // Nov 4: every free slot says yes or no the moment a yarn is picked up
             }
         }
@@ -451,6 +438,7 @@ namespace Untangle.Game
                 if (best >= 0)
                 {
                     bool ok = hoverResult.ok;
+                    if (ok) Feedback.Play(Cue.Hover, 0.4f, at: slots[best].transform.position);
                     slots[best].SetLook(ok ? SlotView.Look.Target : SlotView.Look.Invalid);
                     if (hoverResult.partnerSlot >= 0) slots[hoverResult.partnerSlot].SetLook(ok ? SlotView.Look.Target : SlotView.Look.Invalid);
                     // No "5 → 2 crossings" bubble (Nov 3). Nov 4: the wires snap to the slot and show red + crossing dots
@@ -590,14 +578,14 @@ namespace Untangle.Game
                 y.SnapTo(SlotUI(slot));
                 if (r.partner >= 0) yarns[r.partner].SnapTo(SlotUI(r.partnerSlot));
                 FollowWires(0.2f);
-                Feedback.Play("pop"); Feedback.Haptic("medium");
+                Feedback.Play(Cue.Pop, at: slots[slot].transform.position); Feedback.Haptic("medium");
                 host.CommitMove(r, false);
                 return;
             }
             // A2 invalid drop: slot shakes, yarn flies back, no move used. Nov 4: and the board says why.
             if (slot >= 0) slots[slot].Shake();
             if (r != null && r.partnerSlot >= 0 && r.partnerSlot < slots.Length) slots[r.partnerSlot].Shake();
-            Feedback.Play("bonk"); Feedback.Haptic("error");
+            Feedback.Play(Cue.Bonk); Feedback.Haptic("error");
             if (r != null)
             {
                 ExplainRefusal(r, slot, true);
@@ -633,7 +621,7 @@ namespace Untangle.Game
             var s = host.State;
             if (host.EraserMode) { host.OnEraserPick(y.index); return; }
             if (!model.CanMove(s, y.index)) return;
-            if (selected == y.index) { Deselect(); return; }
+            if (selected == y.index) { Deselect(); Feedback.Play(Cue.Putdown, 0.6f, at: y.transform.position); return; }
             Deselect();
             selected = y.index;
             y.Lift(true, true);
@@ -648,7 +636,7 @@ namespace Untangle.Game
             var r = OptionAt(s, selected, slot);
             if (!r.ok)
             {
-                slots[slot].Shake(); Feedback.Play("bonk"); Feedback.Haptic("error");
+                slots[slot].Shake(); Feedback.Play(Cue.Bonk); Feedback.Haptic("error");
                 ExplainRefusal(r, slot, true);
                 host.OnMoveRefused(r);
                 return;
@@ -659,11 +647,15 @@ namespace Untangle.Game
             y.ArcTo(SlotUI(slot), 0.55f);
             if (r.partner >= 0) yarns[r.partner].ArcTo(SlotUI(r.partnerSlot), 0.55f);
             FollowWires(0.6f);
-            DOVirtual.DelayedCall(0.55f, () => { Feedback.Play("pop"); Feedback.Haptic("medium"); });
+            DOVirtual.DelayedCall(0.55f, () => { Feedback.Play(Cue.Pop, at: slots[slot].transform.position); Feedback.Haptic("medium"); });
             host.CommitMove(r, true);
         }
 
-        public void OnPointerClick(PointerEventData e) { Deselect(); }
+        public void OnPointerClick(PointerEventData e)
+        {
+            if (selected >= 0) Feedback.Play(Cue.Putdown, 0.6f, at: yarns[selected].transform.position);
+            Deselect();
+        }
 
         public void Deselect(bool drop = true)
         {
@@ -774,57 +766,6 @@ namespace Untangle.Game
             for (int i = 0; i < yarns.Length; i++) if (model.Alive(s, i) && model.CanErase(s, i)) yarns[i].SetEraserTarget(true, i == yarn);
             for (int w = 0; w < wires.Length; w++)
                 if (wires[w].gameObject.activeSelf) wires[w].SetAlpha(yarn >= 0 && (model.wires[w].a == yarn || model.wires[w].b == yarn) ? 0.3f : 1f);
-        }
-    }
-
-    /// Small particle-like effects made from images: puffs, sparkles, yarn bits, confetti.
-    public class BoardFx : MonoBehaviour
-    {
-        RectTransform root;
-        public static BoardFx Create(RectTransform layer) { var f = layer.gameObject.AddComponent<BoardFx>(); f.root = layer; return f; }
-
-        Image Bit(string sprite, Color c, Vector2 pos, float size)
-        {
-            var i = UI.Img(root, sprite, Art.Get(sprite), c, size, size);
-            i.rectTransform.anchorMin = i.rectTransform.anchorMax = new Vector2(0, 1);
-            i.rectTransform.anchoredPosition = pos;
-            return i;
-        }
-
-        public void Puffs(Vector2 pos)
-        {
-            for (int k = 0; k < 3; k++)
-            {
-                var p = Bit("ui_puff", new Color(1, 1, 1, 0.95f), pos + new Vector2((k - 1) * 10, 0), 14);
-                var rt = p.rectTransform;
-                DOTween.Sequence().Append(Tw.Anchor(rt, rt.anchoredPosition + new Vector2((k - 1) * 10, 16), 0.4f).SetEase(Ease.OutCubic))
-                    .Join(rt.DOScale(1.5f, 0.4f)).Join(Tw.Fade(p, 0, 0.4f)).OnComplete(() => Destroy(p.gameObject));
-            }
-        }
-
-        public void Sparkles(Vector2 pos, Color c, int count, float dist)
-        {
-            for (int k = 0; k < count; k++)
-            {
-                float ang = (k / (float)count) * Mathf.PI * 2 + 0.6f;
-                var p = Bit("ui_sparkle", c, pos, 9);
-                var rt = p.rectTransform;
-                DOTween.Sequence().Append(Tw.Anchor(rt, pos + new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * dist, 0.38f).SetEase(Ease.OutCubic))
-                    .Join(rt.DOScale(0.3f, 0.38f)).Join(Tw.Fade(p, 0, 0.38f).SetEase(Ease.InQuad)).OnComplete(() => Destroy(p.gameObject));
-            }
-        }
-
-        public void YarnBits(Vector2 pos, Color c)
-        {
-            for (int k = 0; k < 8; k++)
-            {
-                float ang = Random.Range(0f, Mathf.PI * 2);
-                var p = Bit("ui_confetti", c, pos, 10);
-                var rt = p.rectTransform; rt.localRotation = Quaternion.Euler(0, 0, Random.Range(0, 360));
-                var to = pos + new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * Random.Range(20f, 42f) + new Vector2(0, -12);
-                DOTween.Sequence().Append(Tw.Anchor(rt, to, 0.5f).SetEase(Ease.OutCubic)).Join(rt.DOLocalRotate(new Vector3(0, 0, 200), 0.5f, RotateMode.FastBeyond360))
-                    .Join(Tw.Fade(p, 0, 0.5f).SetEase(Ease.InQuad)).OnComplete(() => Destroy(p.gameObject));
-            }
         }
     }
 }

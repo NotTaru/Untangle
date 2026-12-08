@@ -1,0 +1,14 @@
+{
+    "name": "Untangle.Meta.Rules",
+    "rootNamespace": "Untangle.Meta",
+    "references": [],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

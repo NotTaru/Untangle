@@ -1,0 +1,53 @@
+{
+    "rows": [
+        {
+            "day": 1,
+            "rewardAmount": 50,
+            "rewardAmount2": 0,
+            "rewardType": "coins",
+            "rewardType2": ""
+        },
+        {
+            "day": 2,
+            "rewardAmount": 100,
+            "rewardAmount2": 0,
+            "rewardType": "coins",
+            "rewardType2": ""
+        },
+        {
+            "day": 3,
+            "rewardAmount": 5,
+            "rewardAmount2": 0,
+            "rewardType": "diamonds",
+            "rewardType2": ""
+        },
+        {
+            "day": 4,
+            "rewardAmount": 150,
+            "rewardAmount2": 0,
+            "rewardType": "coins",
+            "rewardType2": ""
+        },
+        {
+            "day": 5,
+            "rewardAmount": 1,
+            "rewardAmount2": 0,
+            "rewardType": "hint",
+            "rewardType2": ""
+        },
+        {
+            "day": 6,
+            "rewardAmount": 250,
+            "rewardAmount2": 0,
+            "rewardType": "coins",
+            "rewardType2": ""
+        },
+        {
+            "day": 7,
+            "rewardAmount": 20,
+            "rewardAmount2": 1,
+            "rewardType": "diamonds",
+            "rewardType2": "eraser"
+        }
+    ]
+}

@@ -1,0 +1,136 @@
+{
+    "rows": [
+        {
+            "id": "first_knot",
+            "title": "First knot",
+            "desc": "Solve your first level",
+            "icon": "check",
+            "stat": "levelsSolved",
+            "rewardType": "coins",
+            "tier": 1,
+            "target": 1,
+            "rewardAmount": 20,
+            "points": 10
+        },
+        {
+            "id": "yarn_apprentice",
+            "title": "Yarn apprentice",
+            "desc": "Solve 10 levels",
+            "icon": "paw",
+            "stat": "levelsSolved",
+            "rewardType": "diamonds",
+            "tier": 1,
+            "target": 10,
+            "rewardAmount": 5,
+            "points": 10
+        },
+        {
+            "id": "yarn_apprentice",
+            "title": "Yarn apprentice",
+            "desc": "Solve 25 levels",
+            "icon": "paw",
+            "stat": "levelsSolved",
+            "rewardType": "diamonds",
+            "tier": 2,
+            "target": 25,
+            "rewardAmount": 10,
+            "points": 25
+        },
+        {
+            "id": "yarn_apprentice",
+            "title": "Yarn apprentice",
+            "desc": "Solve 50 levels",
+            "icon": "paw",
+            "stat": "levelsSolved",
+            "rewardType": "diamonds",
+            "tier": 3,
+            "target": 50,
+            "rewardAmount": 20,
+            "points": 50
+        },
+        {
+            "id": "clean_paws",
+            "title": "Clean paws",
+            "desc": "Win 5 levels without Undo",
+            "icon": "undo",
+            "stat": "winsWithoutUndo",
+            "rewardType": "coins",
+            "tier": 1,
+            "target": 5,
+            "rewardAmount": 100,
+            "points": 10
+        },
+        {
+            "id": "untangler",
+            "title": "Untangler",
+            "desc": "Clear 100 crossings",
+            "icon": "star",
+            "stat": "crossingsCleared",
+            "rewardType": "coins",
+            "tier": 1,
+            "target": 100,
+            "rewardAmount": 100,
+            "points": 10
+        },
+        {
+            "id": "untangler",
+            "title": "Untangler",
+            "desc": "Clear 250 crossings",
+            "icon": "star",
+            "stat": "crossingsCleared",
+            "rewardType": "coins",
+            "tier": 2,
+            "target": 250,
+            "rewardAmount": 200,
+            "points": 25
+        },
+        {
+            "id": "untangler",
+            "title": "Untangler",
+            "desc": "Clear 500 crossings",
+            "icon": "star",
+            "stat": "crossingsCleared",
+            "rewardType": "coins",
+            "tier": 3,
+            "target": 500,
+            "rewardAmount": 400,
+            "points": 50
+        },
+        {
+            "id": "loyal_friend",
+            "title": "Loyal friend",
+            "desc": "Log in 7 days in a row",
+            "icon": "calendar",
+            "stat": "loginStreak",
+            "rewardType": "diamonds",
+            "tier": 1,
+            "target": 7,
+            "rewardAmount": 20,
+            "points": 10
+        },
+        {
+            "id": "shh_mochi",
+            "title": "Shh, Mochi's asleep",
+            "desc": "Solve 10 Mochi levels without waking her",
+            "icon": "paw",
+            "stat": "mochiLevelsCalm",
+            "rewardType": "coins",
+            "tier": 1,
+            "target": 10,
+            "rewardAmount": 150,
+            "points": 10
+        },
+        {
+            "id": "yarn_master",
+            "title": "Yarn master",
+            "desc": "Solve all 50 levels",
+            "icon": "trophy",
+            "stat": "levelsSolved",
+            "rewardType": "diamonds",
+            "tier": 1,
+            "target": 50,
+            "rewardAmount": 50,
+            "points": 10
+        }
+    ]
+}
